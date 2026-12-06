@@ -27,7 +27,7 @@ export class AProposComponent implements OnInit {
         { titre: 'Nettoyage', texte: 'Doublons détectés par empreinte MD5 et supprimés, y compris entre train et test (fuite de données).' },
         { titre: 'Préparation', texte: 'Découpage stratifié train / validation, augmentation de données et suréchantillonnage des classes rares.' },
         { titre: 'Comparaison de 9 CNN', texte: 'Un CNN fait maison et 8 CNN pré-entraînés sur ImageNet (transfer learning en 2 phases, arrêt anticipé).' },
-        { titre: 'Choix du modèle', texte: 'Score global = moyenne de 7 critères (accuracy, sensibilité, spécificité, pire classe, F1, MCC, AUROC).' },
+        { titre: 'Choix du modèle', texte: 'Règle du challenge ISIC : meilleure accuracy équilibrée sur la validation, puis meilleure AUC en cas d’égalité.' },
         { titre: 'Évaluation et explication', texte: 'Test final sur des images jamais vues, intervalles de confiance, et Grad-CAM pour voir où le CNN regarde.' }
     ];
 

@@ -202,9 +202,9 @@ def info_classification():
         "accuracy_test": infos.get("test_accuracy"),
         "f1_test": infos.get("test_f1_macro"),
         "critere_choix": infos.get("critere_choix"),                   # comment le modèle a été choisi
-        "score_validation": infos.get("score_validation"),             # score global sur la validation
-        "score_test": infos.get("score_test"),                         # score global sur le test
-        "metriques_test": infos.get("metriques_test", {}),             # les 7 critères sur le test
+        "score_validation": infos.get("score_validation"),             # accuracy équilibrée (ISIC) sur la validation
+        "score_test": infos.get("score_test"),                         # accuracy équilibrée (ISIC) sur le test
+        "metriques_test": infos.get("metriques_test", {}),             # les critères sur le test (accuracy équilibrée ISIC, AUC, ...)
         "ic_test": infos.get("ic_test", {}),                           # intervalles de confiance à 95 %
         "rappel_par_classe_test": infos.get("rappel_par_classe_test", {}),   # sensibilité de chaque maladie
         "nb_images_test": infos.get("nb_images_test"),                 # taille du jeu de test

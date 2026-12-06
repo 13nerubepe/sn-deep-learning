@@ -14,7 +14,7 @@ export interface InfoClassification {
     critere_choix?: string | null;
     score_validation?: number | null;
     score_test?: number | null;
-    metriques_test?: Record<string, number | null>;              // les 7 critères (Accuracy, Sensibilité macro…)
+    metriques_test?: Record<string, number | null>;              // critères du test (accuracy équilibrée ISIC, AUC, ...)
     ic_test?: { accuracy_equilibree?: (number | null)[]; auroc?: (number | null)[] };
     rappel_par_classe_test?: Record<string, number | null>;      // sensibilité de chaque maladie
     nb_images_test?: number | null;

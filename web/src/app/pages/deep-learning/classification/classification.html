@@ -17,7 +17,7 @@
                 <div class="flex flex-wrap gap-2">
                     <p-tag [value]="'Modèle : ' + nomModele(i.architecture)" severity="info" />
                     @if (i.score_test !== null && i.score_test !== undefined) {
-                        <p-tag [value]="'Score global (test) : ' + (i.score_test | percent: '1.0-1')" severity="success" />
+                        <p-tag [value]="'Accuracy équilibrée ISIC (test) : ' + (i.score_test | percent: '1.0-1')" severity="success" />
                     }
                     @if (i.f1_test !== null) {
                         <p-tag [value]="'F1 macro (test) : ' + (i.f1_test | percent: '1.0-1')" severity="secondary" />
@@ -84,12 +84,12 @@
                             <div>
                                 <h2 class="!m-0 !text-lg !font-semibold">Performance du modèle retenu</h2>
                                 <span class="text-sm text-muted-color">
-                                    {{ nomModele(i.architecture) }} · jeu de test{{ i.nb_images_test ? ' (' + i.nb_images_test + ' images jamais vues)' : '' }} · les 7 critères du notebook
+                                    {{ nomModele(i.architecture) }} · jeu de test{{ i.nb_images_test ? ' (' + i.nb_images_test + ' images jamais vues)' : '' }} · critères du notebook
                                 </span>
                             </div>
                             @if (i.score_test !== null && i.score_test !== undefined) {
                                 <div class="text-right">
-                                    <div class="text-xs text-muted-color">Score global (moyenne des 7 critères)</div>
+                                    <div class="text-xs text-muted-color">Accuracy équilibrée (règle ISIC)</div>
                                     <div class="text-3xl font-semibold text-primary tabular-nums">{{ i.score_test | percent: '1.0-1' }}</div>
                                 </div>
                             }
@@ -153,7 +153,7 @@
                         <div>
                             <h2 class="!m-0 !text-lg !font-semibold">Comparaison des {{ comparaison().length }} CNN</h2>
                             <span class="text-sm text-muted-color">
-                                Jeu de validation · {{ i.critere_choix ?? 'classement par score global' }} · le modèle en orange est celui utilisé par l'application
+                                Jeu de validation · {{ i.critere_choix ?? 'règle ISIC : accuracy équilibrée, puis AUC' }} · le modèle en orange est celui utilisé par l'application
                             </span>
                         </div>
                         <div class="overflow-x-auto">
@@ -162,11 +162,10 @@
                                     <tr class="border-b border-surface-200 text-left text-xs uppercase tracking-wide text-muted-color dark:border-surface-700">
                                         <th class="py-2 pr-3">Rang</th>
                                         <th class="py-2 pr-3">Modèle</th>
-                                        <th class="py-2 pr-3 text-right">Score global</th>
+                                        <th class="py-2 pr-3 text-right">Acc. équilibrée (ISIC)</th>
                                         <th class="py-2 pr-3 text-right">F1 macro</th>
-                                        <th class="py-2 pr-3 text-right">Sensibilité</th>
-                                        <th class="py-2 pr-3 text-right">Spécificité</th>
-                                        <th class="py-2 pr-3 text-right">AUROC</th>
+                                                <th class="py-2 pr-3 text-right">Spécificité</th>
+                                        <th class="py-2 pr-3 text-right">AUC (départage)</th>
                                         <th class="py-2 pr-3 text-right">Écart train-val</th>
                                         <th class="py-2 pr-3 text-right">Époques</th>
                                         <th class="py-2 pr-3 text-right">Paramètres</th>
@@ -187,7 +186,6 @@
                                             </td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.score === null ? '—' : (l.score | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.f1 === null ? '—' : (l.f1 | number: '1.3-3') }}</td>
-                                            <td class="py-2 pr-3 text-right tabular-nums">{{ l.sensibilite === null ? '—' : (l.sensibilite | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.specificite === null ? '—' : (l.specificite | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.auroc === null ? '—' : (l.auroc | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums" [class.text-red-500]="(l.ecart ?? 0) > 0.3">{{ l.ecart === null ? '—' : (l.ecart | number: '1.2-2') }}</td>

@@ -47,15 +47,15 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     info = signal<InfoClassification | null>(null);           // modèle utilisé
     erreurInfo = signal<string | null>(null);
 
-    // Les 7 critères du notebook (section 9-b), avec une explication simple
+    // Critères du notebook : règle ISIC d'abord (accuracy équilibrée, puis AUC), les autres pour information
     readonly criteres = [
+        { cle: 'Accuracy équilibrée', titre: 'Accuracy équilibrée (ISIC)', aide: 'Critère de choix : moyenne des rappels de chaque maladie' },
+        { cle: 'AUROC macro', titre: 'AUC', aide: 'Départage ISIC : qualité des probabilités (0,5 = hasard, 1 = parfait)' },
         { cle: 'Accuracy', titre: 'Accuracy', aide: 'Part des images bien classées' },
-        { cle: 'Sensibilité macro', titre: 'Sensibilité', aide: 'Retrouve les malades de chaque classe' },
         { cle: 'Spécificité macro', titre: 'Spécificité', aide: 'Évite les fausses alertes' },
-        { cle: 'Sensib. pire classe', titre: 'Pire classe', aide: 'Sensibilité de la maladie la moins bien reconnue' },
+        { cle: 'Sensib. pire classe', titre: 'Pire classe', aide: 'Rappel de la maladie la moins bien reconnue' },
         { cle: 'F1 macro', titre: 'F1 macro', aide: 'Équilibre précision / rappel, chaque maladie compte autant' },
-        { cle: 'MCC', titre: 'MCC', aide: 'Corrélation de Matthews, robuste au déséquilibre (de -1 à 1)' },
-        { cle: 'AUROC macro', titre: 'AUROC', aide: 'Qualité des probabilités (0,5 = hasard, 1 = parfait)' }
+        { cle: 'MCC', titre: 'MCC', aide: 'Corrélation de Matthews, robuste au déséquilibre (de -1 à 1)' }
     ];
 
     // Critères disponibles sur le test (rien si classes.json est une ancienne version)
@@ -67,8 +67,10 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     // Sensibilité de chaque maladie sur le test
     rappels = computed(() => Object.entries(this.info()?.rappel_par_classe_test ?? {}).map(([classe, valeur]) => ({ classe, valeur })));
 
-    // Tableau de comparaison des CNN, du meilleur au moins bon
-    comparaison = computed<LigneComparaison[]>(() => [...(this.info()?.comparaison ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
+    // Tableau de comparaison des CNN, classé selon la règle ISIC : accuracy équilibrée, puis AUC
+    comparaison = computed<LigneComparaison[]>(() =>
+        [...(this.info()?.comparaison ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.auroc ?? 0) - (a.auroc ?? 0))
+    );
 
     fichier = signal<File | null>(null);                       // image choisie
     apercu = signal<string | null>(null);                      // adresse locale de l'image, pour l'afficher
