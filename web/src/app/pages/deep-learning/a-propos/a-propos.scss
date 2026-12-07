@@ -114,14 +114,6 @@ h1 {
 .dp-peau { --dp-couleur: var(--dp-peau); }
 .dp-bourse { --dp-couleur: var(--dp-bourse); }
 
-.dp-auteur {
-    margin: 2rem 0 0;
-    font-size: 0.875rem;
-    color: var(--text-color-secondary);
-}
-.dp-auteur strong {
-    color: var(--text-color);
-}
 
 // ---------- Image ----------
 .dp-image {
