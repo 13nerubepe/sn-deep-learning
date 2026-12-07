@@ -56,7 +56,7 @@ export class NotebookComponent implements OnInit {
             faits: [
                 { titre: 'Données', valeur: '20 Skin Diseases Dataset (Kaggle) : les 5 dernières classes, 596 photos après nettoyage' },
                 { titre: 'Modèle', valeur: this.modeleRetenu() ? `${this.modeleRetenu()}, choisi parmi 9 CNN` : '9 CNN comparés, dont 8 pré-entraînés sur ImageNet' },
-                { titre: 'Critère de choix', valeur: 'Règle ISIC : accuracy équilibrée (moyenne des rappels), puis AUC' }
+                { titre: 'Critère de choix', valeur: 'Moins de malades ratés (moyenne des rappels, règle ISIC), puis moins de fausses alertes (précision), puis AUC' }
             ],
             etapes: [
                 { titre: 'Récupérer les données', texte: 'Le dataset est lu depuis le dossier local, ou téléchargé depuis Kaggle avec kagglehub.' },
@@ -68,7 +68,7 @@ export class NotebookComponent implements OnInit {
                 { titre: 'Transfer learning, puis fine-tuning', texte: "D'abord seule la dernière couche apprend (AdamW, taux 0,001), puis tout le réseau, plus doucement (taux 0,0001)." },
                 { titre: 'Comparer pour choisir', texte: 'Les 9 architectures, puis la gestion du déséquilibre, le taux d’apprentissage et la stratégie. Les 2 meilleures configurations passent en validation croisée.' },
                 { titre: 'Entraîner le modèle final', texte: 'Un seul entraînement long, puis vérification de l’équilibre entre maladies et du sur-apprentissage.' },
-                { titre: 'Évaluer sur le test', texte: 'Une seule fois : matrice de confusion, rappel de chaque maladie, rappel top-3 et seuil « à vérifier par un médecin ».' },
+                { titre: 'Évaluer sur le test', texte: 'Une seule fois : matrice de confusion, malades ratés et fausses alertes de chaque maladie, rappel top-3 et seuil « à vérifier par un médecin ».' },
                 { titre: 'Expliquer et exporter', texte: "Grad-CAM montre où le réseau regarde. Le modèle est exporté pour l'application, puis rechargé pour vérifier qu'il donne les mêmes résultats." }
             ],
             retenir: [
