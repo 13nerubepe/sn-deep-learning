@@ -15,9 +15,18 @@ export const appRoutes: Routes = [
             { path: '', pathMatch: 'full', redirectTo: AppConstantRoute.APropos_PATH },
             {
                 path: AppConstantRoute.APropos_PATH,
-                title: 'À propos du projet',
+                title: 'Accueil',
                 loadComponent: () => import('./app/pages/deep-learning/a-propos/a-propos').then((c) => c.AProposComponent),
-                data: { breadcrumb: 'À propos' },
+                data: { breadcrumb: 'Accueil' },
+            },
+
+            // Explication d'un notebook (même composant pour le notebook 1 et le notebook 2)
+            { path: AppConstantRoute.Notebook_PATH, pathMatch: 'full', redirectTo: `${AppConstantRoute.Notebook_PATH}/1` },
+            {
+                path: `${AppConstantRoute.Notebook_PATH}/:numero`,
+                title: 'Notebook',
+                loadComponent: () => import('./app/pages/deep-learning/notebook/notebook').then((c) => c.NotebookComponent),
+                data: { breadcrumb: 'Notebook' },
             },
 
             // Module 1 : classification d'images de maladies de peau (CNN)

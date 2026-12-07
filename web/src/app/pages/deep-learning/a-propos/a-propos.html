@@ -1,145 +1,40 @@
-<div class="flex flex-col gap-6">
+<section class="dp-accueil" aria-labelledby="dp-titre">
+    <div class="dp-texte">
+        <h1 id="dp-titre" class="dp-titre">
+            <span class="dp-ligne"><span class="dp-marque dp-marque-peau" aria-hidden="true"></span>Une photo de peau, un diagnostic proposé.</span>
+            <span class="dp-ligne"><span class="dp-marque dp-marque-bourse" aria-hidden="true"></span>Le cours de Merck, prévu sur 20 jours.</span>
+        </h1>
+        <p class="dp-intro">
+            DermaPharm AI réunit deux modèles de deep learning. Chaque modèle a été construit dans un notebook :
+            choisissez celui que vous voulez découvrir.
+        </p>
 
-    <!-- En-tête : ce que fait l'application, et la loupe Grad-CAM -->
-    <section class="dp-hero" aria-labelledby="dp-titre">
-        <div>
-            <h1 id="dp-titre" class="dp-titre">
-                <span class="dp-ligne"><span class="dp-marque" style="background: var(--dp-peau)" aria-hidden="true"></span>Une photo de peau, un diagnostic proposé.</span>
-                <span class="dp-ligne"><span class="dp-marque" style="background: var(--dp-bourse)" aria-hidden="true"></span>Le cours de Merck, prévu sur 20 jours.</span>
-            </h1>
-            <p class="dp-intro">
-                DermaPharm AI réunit deux modèles de deep learning : un réseau convolutif qui reconnaît 5 maladies de peau,
-                et NeuralProphet, qui prévoit le prix de l'action du laboratoire Merck.
-            </p>
-            <div class="mt-7 flex flex-wrap gap-3">
-                <a pButton [routerLink]="['/', routes.Classification_PATH]" icon="pi pi-image" label="Analyser une photo" size="large"></a>
-                <a pButton [routerLink]="['/', routes.Prevision_PATH]" icon="pi pi-chart-line" label="Voir la prévision" size="large" severity="secondary" [outlined]="true"></a>
-            </div>
-            <p class="!mt-6 !mb-0 text-sm text-muted-color">
-                Projet de Deep Learning, M2 Data Science, réalisé par <strong class="text-color">NGONO BEPE Marguerite Claudelle</strong> (2026).
-            </p>
+        <div class="dp-boutons">
+            <a class="dp-bouton dp-peau" [routerLink]="['/', routes.Notebook_PATH, 1]">
+                <i class="pi pi-image" aria-hidden="true"></i>
+                <span>
+                    <strong>Notebook 1</strong>
+                    <small>Reconnaître 5 maladies de peau</small>
+                </span>
+                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+            </a>
+            <a class="dp-bouton dp-bourse" [routerLink]="['/', routes.Notebook_PATH, 2]">
+                <i class="pi pi-chart-line" aria-hidden="true"></i>
+                <span>
+                    <strong>Notebook 2</strong>
+                    <small>Prévoir le cours de Merck</small>
+                </span>
+                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+            </a>
         </div>
 
-        <figure class="dp-loupe !m-0">
-            <svg viewBox="0 0 120 120" role="img" aria-labelledby="dp-loupe-titre">
-                <title id="dp-loupe-titre">Illustration : une loupe de dermatoscope montrant une carte de chaleur Grad-CAM</title>
-                <defs>
-                    <clipPath id="dp-lentille"><circle cx="60" cy="60" r="44" /></clipPath>
-                </defs>
-                <!-- Corps de la loupe et graduations -->
-                <circle cx="60" cy="60" r="57" fill="none" stroke="var(--surface-border)" stroke-width="1.5" />
-                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--text-color)" stroke-opacity="0.85" stroke-width="5" />
-                @for (a of [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]; track a) {
-                    <line x1="60" y1="2.5" x2="60" y2="7" stroke="var(--text-color-secondary)" stroke-width="1" [attr.transform]="'rotate(' + a + ' 60 60)'" />
-                }
-                <!-- Lentille : texture de peau + pixels « regardés » par le CNN -->
-                <g clip-path="url(#dp-lentille)">
-                    <rect x="16" y="16" width="88" height="88" fill="#f4d9c8" />
-                    @for (p of pixels; track $index) {
-                        <rect class="dp-cellule" [attr.x]="16 + p.x * 0.88" [attr.y]="16 + p.y * 0.88" width="5.6" height="5.6"
-                              fill="var(--p-primary-600)" [attr.fill-opacity]="p.t * 0.92" [style.animation-delay.ms]="p.d" />
-                    }
-                    <circle cx="60" cy="60" r="44" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="6" />
-                </g>
-                <!-- Réticule -->
-                <line x1="60" y1="22" x2="60" y2="30" stroke="#fff" stroke-width="1.2" />
-                <line x1="60" y1="90" x2="60" y2="98" stroke="#fff" stroke-width="1.2" />
-                <line x1="22" y1="60" x2="30" y2="60" stroke="#fff" stroke-width="1.2" />
-                <line x1="90" y1="60" x2="98" y2="60" stroke="#fff" stroke-width="1.2" />
-            </svg>
-            <figcaption class="dp-legende">Grad-CAM : les zones foncées sont celles que le réseau regarde pour décider.</figcaption>
-        </figure>
-    </section>
-
-    <!-- Les deux modules -->
-    <div class="dp-modules">
-        <a class="dp-module dp-peau" [routerLink]="['/', routes.Classification_PATH]">
-            <h2 class="dp-titre">Reconnaître une maladie de peau</h2>
-            <p>
-                Déposez une photo : le CNN donne la probabilité de chacune des 5 maladies
-                et montre sur l'image les zones qui ont compté.
-            </p>
-            <div class="dp-repartition">
-                <div class="dp-barre" role="img" [attr.aria-label]="'Répartition des ' + totalPhotos + ' photos entre les 5 maladies'">
-                    @for (m of repartition; track m.nom) {
-                        <span [style.width.%]="m.pct" [style.background]="'color-mix(in srgb, var(--dp-peau) ' + m.teinte + '%, var(--surface-card))'"></span>
-                    }
-                </div>
-                <ul class="dp-legende-barre">
-                    @for (m of repartition; track m.nom) {
-                        <li><i [style.background]="'color-mix(in srgb, var(--dp-peau) ' + m.teinte + '%, var(--surface-card))'" aria-hidden="true"></i>{{ m.nom }} <span>{{ m.n }}</span></li>
-                    }
-                </ul>
-                <p class="!text-xs">{{ totalPhotos }} photos après nettoyage : la maladie la plus rare compte 57 fois moins d'images que la plus fréquente.</p>
-            </div>
-            @if (info(); as i) {
-                <p class="!text-sm">Modèle retenu : <strong class="text-color">{{ nomModele(i.architecture) }}</strong>@if (i.comparaison?.length) {, choisi parmi {{ i.comparaison!.length }} CNN}@if (i.score_test !== null && i.score_test !== undefined) {. Accuracy équilibrée sur le test : <strong class="text-color">{{ i.score_test | percent: '1.0-1' }}</strong>}.</p>
-            }
-            <span class="dp-ouvrir">Analyser une photo <i class="pi pi-arrow-right ml-1 text-xs" aria-hidden="true"></i></span>
-        </a>
-
-        <a class="dp-module dp-bourse" [routerLink]="['/', routes.Prevision_PATH]">
-            <h2 class="dp-titre">Prévoir le cours de Merck</h2>
-            <p>
-                À partir des 60 derniers jours de bourse, NeuralProphet prévoit les 20 jours ouvrés suivants.
-                Un contrôle sur les 20 derniers jours connus montre sa fiabilité.
-            </p>
-            <svg class="dp-courbe" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Schéma : 60 jours observés puis 20 jours prévus">
-                <polygon points="225,40 240,36 255,38 270,30 285,31 300,26 300,10 285,15 270,14 255,22 240,20 225,40"
-                         fill="var(--dp-bourse)" fill-opacity="0.12" />
-                <polygon points="225,40 240,52 255,56 270,50 285,53 300,50 300,26 285,31 270,30 255,38 240,36 225,40"
-                         fill="var(--dp-bourse)" fill-opacity="0.12" />
-                <polyline points="0,64 15,56 30,60 45,46 60,52 75,38 90,45 105,30 120,42 135,34 150,48 165,36 180,40 195,26 210,33 225,40"
-                          fill="none" stroke="var(--text-color)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-                <polyline points="225,40 240,36 255,38 270,30 285,31 300,26"
-                          fill="none" stroke="var(--dp-bourse)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-                <line x1="225" y1="4" x2="225" y2="76" stroke="var(--text-color-secondary)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" />
-            </svg>
-            <div class="-mt-2 flex justify-between text-xs text-muted-color">
-                <span>60 jours observés</span>
-                <span>20 jours prévus</span>
-            </div>
-            <span class="dp-ouvrir">Voir la prévision <i class="pi pi-arrow-right ml-1 text-xs" aria-hidden="true"></i></span>
-        </a>
+        <p class="dp-auteur">
+            Projet de Deep Learning, M2 Data Science, réalisé par <strong>NGONO BEPE Marguerite Claudelle</strong> (2026).
+        </p>
     </div>
 
-    <!-- Démarche : deux frises d'étapes (de vraies séquences) -->
-    <section class="dp-demarche" aria-labelledby="dp-demarche-titre">
-        <h2 id="dp-demarche-titre" class="dp-titre">Comment les modèles ont été construits</h2>
-        <p class="dp-sous-titre">Chaque étape correspond à une partie des deux notebooks du projet.</p>
-
-        <h3 class="dp-frise-titre dp-peau"><i class="pi pi-image" aria-hidden="true"></i>Maladies de peau, notebook 1</h3>
-        <ol class="dp-frise dp-peau" [style.--dp-n]="etapesClassification.length">
-            @for (e of etapesClassification; track e.titre) {
-                <li><strong>{{ e.titre }}</strong><span>{{ e.texte }}</span></li>
-            }
-        </ol>
-
-        <h3 class="dp-frise-titre dp-bourse"><i class="pi pi-chart-line" aria-hidden="true"></i>Cours de Merck, notebook 2</h3>
-        <ol class="dp-frise dp-bourse" [style.--dp-n]="etapesClassification.length">
-            @for (e of etapesPrevision; track e.titre) {
-                <li><strong>{{ e.titre }}</strong><span>{{ e.texte }}</span></li>
-            }
-        </ol>
-    </section>
-
-    <!-- Technologies, livrables, avertissement -->
-    <footer class="flex flex-col gap-6">
-        <div class="dp-pied">
-            <div>
-                <h3>Technologies</h3>
-                <p>{{ technologies.join(', ') }}. Les modèles sont servis par une API FastAPI, que cette interface Angular interroge à chaque prédiction.</p>
-            </div>
-            <div>
-                <h3>Livrables</h3>
-                <ul>
-                    <li>Notebook 1 : classification d'images (PyTorch)</li>
-                    <li>Notebook 2 : prévision Merck (NeuralProphet)</li>
-                    <li>Cette application web</li>
-                </ul>
-                <a [href]="depot" target="_blank" rel="noopener" class="mt-2 inline-block"><i class="pi pi-github mr-1" aria-hidden="true"></i>Code source sur GitHub</a>
-            </div>
-        </div>
-        <p class="dp-avertissement">Projet pédagogique : les résultats ne remplacent ni un diagnostic médical, ni un conseil financier.</p>
-    </footer>
-</div>
+    <figure class="dp-image">
+        <app-loupe-gradcam />
+        <figcaption>Grad-CAM : les zones foncées sont celles que le réseau regarde pour décider.</figcaption>
+    </figure>
+</section>
