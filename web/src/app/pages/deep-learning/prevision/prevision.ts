@@ -62,6 +62,10 @@ export class PrevisionComponent implements OnDestroy {
 
     chargement = signal(true);
     erreur = signal<string | null>(null);
+    attente = signal<string | null>(null);                        // message pendant que le serveur calcule ou se réveille
+    private essais = 0;
+    private readonly ESSAIS_MAX = 12;                             // 12 essais × 20 s = 4 minutes maximum
+    private minuterie?: ReturnType<typeof setTimeout>;
     prevision = signal<PrevisionAction | null>(null);
 
     // Indicateurs affichés en haut de la page
@@ -83,6 +87,7 @@ export class PrevisionComponent implements OnDestroy {
     });
 
     ngOnDestroy(): void {
+        clearTimeout(this.minuterie);
         this.observateurTheme?.disconnect();
         this.chart?.remove();
         this.chartBacktest?.remove();
@@ -109,18 +114,34 @@ export class PrevisionComponent implements OnDestroy {
         URL.revokeObjectURL(lien.href);
     }
 
-    charger(): void {
+    charger(manuel = true): void {
+        if (manuel) this.essais = 0;
+        clearTimeout(this.minuterie);
         this.chargement.set(true);
         this.erreur.set(null);
         this.service.getPrevisionMerck().subscribe({
             next: (prevision) => {
                 this.prevision.set(prevision);
+                this.attente.set(null);
                 this.chargement.set(false);                           // l'effet du constructeur dessine le graphique
             },
             error: (e: HttpErrorResponse) => {
+                // 503 : prévision en cours de calcul ; 0, 502, 504 : serveur gratuit en train de se réveiller
+                const provisoire = [0, 502, 503, 504].includes(e.status);
+                if (provisoire && this.essais < this.ESSAIS_MAX) {
+                    this.essais++;
+                    this.attente.set(
+                        e.status === 503
+                            ? `${e.error?.detail ?? 'La prévision est en cours de calcul.'} Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
+                            : `Le serveur de calcul se réveille (hébergement gratuit, jusqu'à 1 minute). Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
+                    );
+                    this.minuterie = setTimeout(() => this.charger(false), 20000);
+                    return;
+                }
+                this.attente.set(null);
                 this.erreur.set(
                     e.status === 0
-                        ? "L'API de Machine Learning ne répond pas. Lancez-la avec : python -m uvicorn main:app --port 8001"
+                        ? "L'API de Machine Learning ne répond pas. En local, lancez-la avec : python -m uvicorn main:app --port 8001"
                         : (e.error?.detail ?? `Erreur ${e.status}`)
                 );
                 this.chargement.set(false);

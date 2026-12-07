@@ -23,6 +23,9 @@
             <span class="text-sm text-muted-color">
                 <i class="pi pi-spin pi-spinner mr-2"></i>Entraînement de NeuralProphet sur l'historique de Merck (environ 1 minute la première fois)…
             </span>
+            @if (attente()) {
+                <p-message severity="info" [text]="attente()!" />
+            }
             <p-skeleton height="22rem" borderRadius="16px" />
         </div>
     } @else if (erreur()) {

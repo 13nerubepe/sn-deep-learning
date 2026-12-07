@@ -14,6 +14,7 @@ import os
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")      # évite un plantage PyTorch + OpenMP sous Windows
 
 import base64                                              # image Grad-CAM renvoyée en texte (base64)
+import threading                                           # calcul de la prévision en arrière-plan
 import io                                                  # lecture de l'image reçue en mémoire
 import json                                                # lecture de classes.json
 import math                                                # calcul de l'incertitude (entropie)
@@ -279,7 +280,9 @@ def graphiques():
 # ------------------------------------------------------------
 # Module 2 : prévision Merck (mêmes réglages que le notebook 2)
 # ------------------------------------------------------------
-_cache_prevision = {"jour": None, "resultat": None}         # recalculée une fois par jour
+_cache_prevision = {"jour": None, "resultat": None, "erreur": None}   # recalculée une fois par jour
+_verrou_prevision = threading.Lock()                        # un seul entraînement NeuralProphet à la fois (mémoire limitée)
+ATTENTE_MAX = int(os.environ.get("PREVISION_ATTENTE_MAX", "25"))       # secondes d'attente avant de répondre « en cours »
 
 
 def charger_cours():
@@ -343,28 +346,62 @@ def backtest(df):
     }
 
 
+def calculer_prevision():
+    """Calcule la prévision du jour (cours, 20 jours prévus, backtest) et la met en cache."""
+    with _verrou_prevision:                                 # si un calcul tourne déjà, on attend qu'il finisse
+        if _cache_prevision["jour"] == date.today():
+            return
+        try:
+            df, source = charger_cours()
+            futur = prevoir_20_jours(df)                    # prévision des 20 prochains jours
+            try:
+                controle = backtest(df)                     # fiabilité mesurée sur les 20 derniers jours connus
+            except Exception:
+                controle = None                             # la prévision reste affichée sans le backtest
+            historique = df.tail(250)
+            resultat = {
+                "action": TICKER,
+                "source": source,
+                "horizon": HORIZON,
+                "dernier_cours": round(float(df["y"].iloc[-1]), 2),
+                "derniere_date": str(df["ds"].max().date()),
+                "historique": [{"date": str(d.date()), "prix": round(float(p), 2)}
+                               for d, p in zip(historique["ds"], historique["y"])],
+                "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2)} for i, (d, p) in enumerate(futur)],
+                "backtest": controle,
+            }
+            _cache_prevision.update(jour=date.today(), resultat=resultat, erreur=None)
+        except Exception as e:
+            _cache_prevision["erreur"] = str(e)
+
+
+def lancer_calcul_en_arriere_plan():
+    if not _verrou_prevision.locked():
+        threading.Thread(target=calculer_prevision, daemon=True).start()
+
+
+@app.on_event("startup")
+def prechauffer_prevision():
+    """Au démarrage du serveur, la prévision commence à se calculer, avant même la première visite."""
+    lancer_calcul_en_arriere_plan()
+
+
 @app.get("/prevision/merck")
 def prevision_merck():
     """Historique de la dernière année, prévision des 20 prochains jours ouvrés et backtest sur les 20 derniers jours."""
     if _cache_prevision["jour"] == date.today():
         return _cache_prevision["resultat"]
-    df, source = charger_cours()
-    futur = prevoir_20_jours(df)                            # prévision des 20 prochains jours
-    try:
-        controle = backtest(df)                             # fiabilité mesurée sur les 20 derniers jours connus
-    except Exception:
-        controle = None                                     # la prévision reste affichée sans le backtest
-    historique = df.tail(250)
-    resultat = {
-        "action": TICKER,
-        "source": source,
-        "horizon": HORIZON,
-        "dernier_cours": round(float(df["y"].iloc[-1]), 2),
-        "derniere_date": str(df["ds"].max().date()),
-        "historique": [{"date": str(d.date()), "prix": round(float(p), 2)}
-                       for d, p in zip(historique["ds"], historique["y"])],
-        "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2)} for i, (d, p) in enumerate(futur)],
-        "backtest": controle,
-    }
-    _cache_prevision.update(jour=date.today(), resultat=resultat)
-    return resultat
+    lancer_calcul_en_arriere_plan()                         # démarre le calcul s'il ne tourne pas déjà
+    attente = 0
+    while attente < ATTENTE_MAX and _cache_prevision["jour"] != date.today():
+        threading.Event().wait(1)
+        attente += 1
+    if _cache_prevision["jour"] == date.today():
+        return _cache_prevision["resultat"]
+    if _cache_prevision["resultat"] is not None:            # prévision de la veille en attendant celle du jour
+        return _cache_prevision["resultat"]
+    detail = ("La prévision est en cours de calcul (entraînement de NeuralProphet, 1 à 3 minutes). "
+              "Réessayez dans un instant.")
+    if _cache_prevision["erreur"] and not _verrou_prevision.locked():
+        detail = "La prévision n'a pas pu être calculée : " + _cache_prevision["erreur"]
+    raise HTTPException(status_code=503, detail=detail)
