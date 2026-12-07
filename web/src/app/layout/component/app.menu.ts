@@ -27,8 +27,6 @@ export class AppMenu {
                 label: 'Projet Deep Learning',
                 items: [
                     { label: 'Accueil', icon: 'pi pi-fw pi-home', routerLink: ['/a-propos'] },
-                    { label: 'Notebook 1 : maladies de peau', icon: 'pi pi-fw pi-book', routerLink: ['/notebook/1'] },
-                    { label: 'Notebook 2 : cours de Merck', icon: 'pi pi-fw pi-book', routerLink: ['/notebook/2'] },
                     { label: "Classification d'images", icon: 'pi pi-fw pi-image', routerLink: ['/classification-images'], routerLinkActiveOptions: { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } },
                     { label: 'Prévision Merck (20 j)', icon: 'pi pi-fw pi-chart-line', routerLink: ['/prevision-merck'], routerLinkActiveOptions: { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } },
                 ]
