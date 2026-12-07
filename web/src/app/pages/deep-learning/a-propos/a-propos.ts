@@ -12,30 +12,42 @@ import { AppConstantRoute } from '@/app/constants';
     selector: 'app-a-propos',
     standalone: true,
     imports: [PercentPipe, RouterLink, ButtonDirective],
-    templateUrl: './a-propos.html'
+    templateUrl: './a-propos.html',
+    styleUrl: './a-propos.scss'
 })
 export class AProposComponent implements OnInit {
     private service = inject(DeepLearningService);
 
     info = signal<InfoClassification | null>(null);           // modèle retenu (si l'API ML répond)
     readonly routes = AppConstantRoute;
-    readonly depot = 'https://github.com/13nerubepe/sn-deep-learning';   // code source et notebooks
+    readonly depot = 'https://github.com/13nerubepe/sn-deep-learning';
+
+    // Photos de chaque maladie après nettoyage des doublons (train + test, notebook 1 étape 18)
+    readonly repartition = (() => {
+        const brut = [{ nom: 'Warts', n: 284 }, { nom: 'Tinea', n: 156 }, { nom: 'Vascular Tumors', n: 135 }, { nom: 'Vasculitis', n: 16 }, { nom: 'Urticaria', n: 5 }];
+        const total = brut.reduce((a, b) => a + b.n, 0);
+        return brut.map((m, i) => ({ ...m, pct: (100 * m.n) / total, teinte: 100 - i * 17 }));
+    })();
+    readonly totalPhotos = this.repartition.reduce((a, b) => a + b.n, 0);
+
+    // Illustration de la loupe : une grille de pixels colorés comme une carte Grad-CAM
+    readonly pixels = this.grilleGradcam(15);
 
     // Étapes du module 1 (notebook 1)
     readonly etapesClassification = [
-        { titre: 'Analyse des données', texte: '5 dernières classes du 20 Skin Diseases Dataset : formats, tailles, couleurs, déséquilibre.' },
-        { titre: 'Nettoyage', texte: 'Doublons détectés par empreinte MD5 et supprimés, y compris entre train et test (fuite de données).' },
-        { titre: 'Préparation', texte: 'Découpage stratifié train / validation, augmentation de données et suréchantillonnage des classes rares.' },
-        { titre: 'Comparaison de 9 CNN', texte: 'Un CNN fait maison et 8 CNN pré-entraînés sur ImageNet (transfer learning en 2 phases, arrêt anticipé).' },
-        { titre: 'Choix du modèle', texte: 'Règle du challenge ISIC : meilleure accuracy équilibrée sur la validation, puis meilleure AUC en cas d’égalité.' },
-        { titre: 'Évaluation et explication', texte: 'Test final sur des images jamais vues, intervalles de confiance, et Grad-CAM pour voir où le CNN regarde.' }
+        { titre: 'Explorer', texte: '5 maladies, 622 photos, dont une maladie très rare (Urticaria : 5 photos).' },
+        { titre: 'Nettoyer', texte: 'Doublons retirés par empreinte MD5, y compris entre train et test.' },
+        { titre: 'Équilibrer', texte: 'Suréchantillonnage des maladies rares, vérifié par un graphique avant / après.' },
+        { titre: 'Comparer 9 CNN', texte: 'Un CNN fait maison et 8 CNN pré-entraînés, puis validation croisée.' },
+        { titre: 'Choisir', texte: 'Règle ISIC : accuracy équilibrée (moyenne des rappels), puis AUC.' },
+        { titre: 'Expliquer', texte: 'Test final, rappel de chaque maladie et Grad-CAM.' }
     ];
 
     // Étapes du module 2 (notebook 2)
     readonly etapesPrevision = [
-        { titre: 'Données', texte: 'Cours de clôture de Merck (MRK) depuis 2015, récupérés sur Yahoo Finance.' },
-        { titre: 'Modèle', texte: 'NeuralProphet : 60 jours observés pour prévoir les 20 jours ouvrés suivants, avec saisonnalité annuelle.' },
-        { titre: 'Contrôle', texte: 'Backtest sur les 20 derniers jours connus (MAE, RMSE, MAPE), comparé à une référence naïve.' }
+        { titre: 'Données', texte: 'Cours de clôture de Merck (MRK) depuis 2015, Yahoo Finance.' },
+        { titre: 'Modèle', texte: 'NeuralProphet : 60 jours observés pour prévoir 20 jours ouvrés.' },
+        { titre: 'Contrôle', texte: 'Backtest sur les 20 derniers jours connus, face à une référence naïve.' }
     ];
 
     readonly technologies = ['Python', 'PyTorch', 'torchvision', 'scikit-learn', 'NeuralProphet', 'yfinance', 'FastAPI', 'Angular', 'PrimeNG', 'Tailwind CSS'];
@@ -51,5 +63,21 @@ export class AProposComponent implements OnInit {
             resnet18: 'ResNet-18', resnet50: 'ResNet-50', densenet121: 'DenseNet-121'
         };
         return noms[nom] ?? nom;
+    }
+
+    // Grille n x n : intensité forte autour de deux « zones regardées » (comme une carte Grad-CAM)
+    private grilleGradcam(n: number) {
+        const zones = [{ x: 0.58, y: 0.42, r: 0.2, f: 1 }, { x: 0.32, y: 0.66, r: 0.13, f: 0.55 }];
+        const cellules: { x: number; y: number; t: number; d: number }[] = [];
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                const cx = (j + 0.5) / n, cy = (i + 0.5) / n;
+                let t = 0;
+                for (const z of zones) t += z.f * Math.exp(-((cx - z.x) ** 2 + (cy - z.y) ** 2) / (2 * z.r ** 2));
+                const bruit = ((Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1 + 1) % 1;   // texture stable
+                cellules.push({ x: j * (100 / n), y: i * (100 / n), t: Math.min(1, t * 0.9 + bruit * 0.12), d: (i + j) * 18 });
+            }
+        }
+        return cellules;
     }
 }
