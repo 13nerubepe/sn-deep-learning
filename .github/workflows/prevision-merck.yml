@@ -1,0 +1,66 @@
+# Recalcule la prévision Merck (NeuralProphet) et la publie avec l'interface Angular.
+#
+# Le fichier web/public/donnees/prevision-merck.json est commité sur main, puis recopié sur dev
+# (branche déployée par Netlify) : le site se redéploie et la page « Prévision Merck »
+# s'affiche immédiatement, sans attendre que l'API gratuite se réveille.
+name: Prévision Merck quotidienne
+
+on:
+  schedule:
+    - cron: "40 22 * * 1-5"        # du lundi au vendredi, 22 h 40 UTC (après la clôture de New York)
+  workflow_dispatch:                # bouton « Run workflow » pour lancer le calcul à la main
+  push:
+    branches: [main]
+    paths:                          # recalcul quand le code du modèle change
+      - ".github/workflows/prevision-merck.yml"
+      - "ml-api/main.py"
+      - "ml-api/generer_snapshot.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prevision-merck
+  cancel-in-progress: false
+
+jobs:
+  prevision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml-api/requirements.txt
+
+      - name: Installation des bibliothèques
+        run: pip install -r ml-api/requirements.txt
+
+      - name: Calcul de la prévision (NeuralProphet, 100 époques)
+        working-directory: ml-api
+        run: python generer_snapshot.py ../web/public/donnees/prevision-merck.json
+
+      - name: Publication sur main et dev
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
+          git add web/public/donnees/prevision-merck.json
+          if git diff --cached --quiet; then
+            echo "Prévision inchangée."
+            exit 0
+          fi
+          git commit -m "Prévision Merck du $(date -u +%Y-%m-%d)"
+          git push origin HEAD:main
+          # dev suit main (avance rapide) ; si dev a divergé, on ne force rien
+          git fetch origin dev
+          if git merge-base --is-ancestor origin/dev HEAD; then
+            git push origin HEAD:dev
+          else
+            echo "::warning::dev a divergé de main : prévision publiée sur main seulement."
+          fi
