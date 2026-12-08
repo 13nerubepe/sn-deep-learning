@@ -1,0 +1,37 @@
+<section class="dp-accueil" aria-labelledby="dp-titre">
+    <div class="dp-texte">
+        <h1 id="dp-titre" class="dp-titre">
+            <span class="dp-ligne"><span class="dp-marque dp-marque-peau" aria-hidden="true"></span>Une photo de peau, un diagnostic proposé.</span>
+            <span class="dp-ligne"><span class="dp-marque dp-marque-bourse" aria-hidden="true"></span>Le cours de Merck, prévu sur 20 jours.</span>
+        </h1>
+        <p class="dp-intro">
+            DermaPharm AI réunit deux modèles de deep learning. Chaque modèle a été construit dans un notebook :
+            choisissez celui que vous voulez découvrir.
+        </p>
+
+        <div class="dp-boutons">
+            <a class="dp-bouton dp-peau" [routerLink]="['/', routes.Notebook_PATH, 1]">
+                <i class="pi pi-image" aria-hidden="true"></i>
+                <span>
+                    <strong>Notebook 1</strong>
+                    <small>Reconnaître 5 maladies de peau</small>
+                </span>
+                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+            </a>
+            <a class="dp-bouton dp-bourse" [routerLink]="['/', routes.Notebook_PATH, 2]">
+                <i class="pi pi-chart-line" aria-hidden="true"></i>
+                <span>
+                    <strong>Notebook 2</strong>
+                    <small>Prévoir le cours de Merck</small>
+                </span>
+                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+            </a>
+        </div>
+
+    </div>
+
+    <figure class="dp-image">
+        <app-loupe-gradcam />
+        <figcaption>Grad-CAM : les zones foncées sont celles que le réseau regarde pour décider.</figcaption>
+    </figure>
+</section>

@@ -1,0 +1,236 @@
+// Explication d'un notebook (notebook 1 : peau, notebook 2 : bourse)
+:host {
+    display: block;
+}
+.dp-notebook {
+    --dp-peau: var(--p-primary-500);
+    --dp-bourse-couleur: #0f766e;
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+    max-width: 62rem;
+    margin: 0 auto;
+    padding: 2.5rem 3rem 3rem;
+    border-radius: 1.5rem;
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+}
+:host-context(.app-dark) .dp-notebook {
+    --dp-bourse-couleur: #2dd4bf;
+}
+.dp-peau { --dp-couleur: var(--dp-peau); }
+.dp-bourse { --dp-couleur: var(--dp-bourse-couleur); }
+
+.dp-titre {
+    font-family: 'Bricolage Grotesque', var(--font-family), sans-serif;
+    letter-spacing: -0.02em;
+    color: var(--text-color);
+}
+
+.dp-retour {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    font-weight: 600;
+    color: var(--text-color-secondary);
+    text-decoration: none;
+}
+.dp-retour:hover {
+    color: var(--text-color);
+}
+
+// ---------- En-tête ----------
+.dp-entete {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+.dp-pastille {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    flex-shrink: 0;
+    border-radius: 1rem;
+    font-size: 1.5rem;
+    color: #fff;
+    background: var(--dp-couleur);
+}
+.dp-numero {
+    margin: 0 0 0.35rem;
+    font-weight: 700;
+    color: var(--dp-couleur);
+}
+h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.6rem);
+    line-height: 1.1;
+    font-weight: 700;
+}
+.dp-resume {
+    max-width: 42rem;
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    color: var(--text-color-secondary);
+}
+
+// ---------- Fiche ----------
+.dp-faits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    border-block: 1px solid var(--surface-border);
+}
+.dp-faits > div {
+    padding: 1.25rem 1.5rem 1.25rem 0;
+}
+.dp-faits > div + div {
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--surface-border);
+}
+.dp-faits dt {
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--dp-couleur);
+}
+.dp-faits dd {
+    margin: 0;
+    line-height: 1.5;
+    color: var(--text-color);
+}
+
+// ---------- Étapes ----------
+h2 {
+    margin: 0 0 1.25rem;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+.dp-etapes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: etape;
+}
+.dp-etapes li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0 0 1.5rem 3rem;
+    counter-increment: etape;
+}
+.dp-etapes li::before {
+    content: counter(etape);
+    position: absolute;
+    top: -0.1rem;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--dp-couleur);
+    z-index: 1;
+}
+.dp-etapes li::after {
+    content: '';
+    position: absolute;
+    top: 1.9rem;
+    bottom: 0.2rem;
+    left: 0.92rem;
+    width: 2px;
+    background: color-mix(in srgb, var(--dp-couleur) 30%, transparent);
+}
+.dp-etapes li:last-child {
+    padding-bottom: 0;
+}
+.dp-etapes li:last-child::after {
+    display: none;
+}
+.dp-etapes strong {
+    font-size: 1.05rem;
+    color: var(--text-color);
+}
+.dp-etapes span {
+    max-width: 44rem;
+    line-height: 1.6;
+    color: var(--text-color-secondary);
+}
+
+// ---------- À garder en tête ----------
+.dp-retenir {
+    padding: 1.5rem 1.75rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--dp-couleur) 8%, transparent);
+}
+.dp-retenir h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1.15rem;
+}
+.dp-retenir ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    list-style: disc;
+}
+.dp-retenir li::marker {
+    color: var(--dp-couleur);
+}
+.dp-retenir li {
+    line-height: 1.6;
+    color: var(--text-color);
+}
+.dp-retenir li + li {
+    margin-top: 0.35rem;
+}
+
+// ---------- Boutons ----------
+.dp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.dp-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.85rem 1.4rem;
+    border-radius: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 2px solid var(--dp-couleur);
+}
+.dp-action-principale {
+    color: #fff;
+    background: var(--dp-couleur);
+}
+.dp-action-principale:hover {
+    filter: brightness(0.95);
+}
+.dp-action-secondaire {
+    color: var(--text-color);
+}
+.dp-action-secondaire:hover {
+    background: color-mix(in srgb, var(--dp-couleur) 10%, transparent);
+}
+.dp-actions a:focus-visible,
+.dp-retour:focus-visible {
+    outline: 3px solid var(--dp-couleur);
+    outline-offset: 3px;
+}
+
+// ---------- Petits écrans ----------
+@media (max-width: 900px) {
+    .dp-notebook { padding: 1.75rem 1.5rem 2rem; }
+    .dp-faits { grid-template-columns: 1fr; }
+    .dp-faits > div, .dp-faits > div + div { padding: 1rem 0; border-left: 0; }
+    .dp-faits > div + div { border-top: 1px solid var(--surface-border); }
+}
+@media (max-width: 560px) {
+    .dp-entete { flex-direction: column; gap: 1rem; }
+}

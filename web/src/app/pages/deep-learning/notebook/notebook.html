@@ -1,0 +1,52 @@
+@let c = contenu();
+<article class="dp-notebook" [class]="'dp-' + c.couleur">
+    <a class="dp-retour" [routerLink]="['/', routes.APropos_PATH]"><i class="pi pi-arrow-left" aria-hidden="true"></i>Accueil</a>
+
+    <header class="dp-entete">
+        <div class="dp-pastille" aria-hidden="true"><i [class]="c.icone"></i></div>
+        <div>
+            <p class="dp-numero">Notebook {{ c.numero }}</p>
+            <h1 class="dp-titre">{{ c.titre }}</h1>
+            <p class="dp-resume">{{ c.resume }}</p>
+        </div>
+    </header>
+
+    <dl class="dp-faits">
+        @for (f of c.faits; track f.titre) {
+            <div>
+                <dt>{{ f.titre }}</dt>
+                <dd>{{ f.valeur }}</dd>
+            </div>
+        }
+    </dl>
+
+    <section aria-labelledby="dp-etapes-titre">
+        <h2 id="dp-etapes-titre" class="dp-titre">Les étapes du notebook</h2>
+        <ol class="dp-etapes">
+            @for (e of c.etapes; track e.titre) {
+                <li>
+                    <strong>{{ e.titre }}</strong>
+                    <span>{{ e.texte }}</span>
+                </li>
+            }
+        </ol>
+    </section>
+
+    <section class="dp-retenir" aria-labelledby="dp-retenir-titre">
+        <h2 id="dp-retenir-titre" class="dp-titre">À garder en tête</h2>
+        <ul>
+            @for (r of c.retenir; track r) {
+                <li>{{ r }}</li>
+            }
+        </ul>
+    </section>
+
+    <div class="dp-actions">
+        <a class="dp-action-principale" [routerLink]="['/', c.module.route]">
+            <i [class]="c.icone" aria-hidden="true"></i>{{ c.module.libelle }}
+        </a>
+        <a class="dp-action-secondaire" [routerLink]="['/', routes.Notebook_PATH, autre()]">
+            Notebook {{ autre() }}<i class="pi pi-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+</article>

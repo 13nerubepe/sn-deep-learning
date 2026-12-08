@@ -1,0 +1,18 @@
+# Déploiement de l'API de Machine Learning (dossier ml-api/) sur Render.
+# Render > New > Blueprint > choisir ce dépôt (branche dev).
+# L'API Django reste déployée depuis le dépôt rest-sn-deep-learning.
+services:
+  - type: web
+    name: dermapharm-ml-api
+    runtime: python
+    plan: free
+    rootDir: ml-api
+    branch: dev
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ML_API_ORIGINS
+        value: https://dermapharm-ai.netlify.app,http://localhost:4200
