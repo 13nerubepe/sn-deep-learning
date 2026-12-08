@@ -15,10 +15,11 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")      # évite un plantage 
 
 import base64                                              # image Grad-CAM renvoyée en texte (base64)
 import threading                                           # calcul de la prévision en arrière-plan
+import time                                                # durée du calcul
 import io                                                  # lecture de l'image reçue en mémoire
 import json                                                # lecture de classes.json
 import math                                                # calcul de l'incertitude (entropie)
-from datetime import date                                  # cache de la prévision (une fois par jour)
+from datetime import date, datetime, timezone              # cache de la prévision (une fois par jour)
 
 import numpy as np                                         # calculs sur les tableaux (Grad-CAM, erreurs)
 import pandas as pd                                        # tableaux de données
@@ -371,14 +372,20 @@ def backtest(df):
     reels = verite["y"].tolist()[:len(prevus)]
     naif = [float(apprentissage["y"].iloc[-1])] * len(prevus)   # référence naïve : le dernier prix est répété
     dedans = [bas[i] <= reels[i] <= haut[i] for i in range(len(prevus))]
+    origine = naif[0]                                       # dernier prix connu au moment de prévoir
+    bonne_direction = [np.sign(prevus[i] - origine) == np.sign(reels[i] - origine) for i in range(len(prevus))]
+    err_modele, err_naif = erreurs(reels, prevus), erreurs(reels, naif)
     return {
         "debut": str(verite["ds"].iloc[0].date()),
         "fin": str(verite["ds"].iloc[len(prevus) - 1].date()),
         "points": [{"date": str(verite.loc[i, "ds"].date()), "reel": round(reels[i], 2), "prevu": round(prevus[i], 2),
                     "borne_basse": round(bas[i], 2), "borne_haute": round(haut[i], 2)}
                    for i in range(len(prevus))],
-        "neuralprophet": erreurs(reels, prevus),            # erreurs du modèle
-        "naif": erreurs(reels, naif),                       # erreurs de la référence naïve
+        "dernier_prix_connu": round(origine, 2),            # prix au moment où la prévision a été faite
+        "neuralprophet": err_modele,                        # erreurs du modèle
+        "naif": err_naif,                                   # erreurs de la référence naïve
+        "skill_score": round(100 * (1 - err_modele["mae"] / err_naif["mae"]), 1) if err_naif["mae"] > 0 else None,   # > 0 : mieux que le naïf
+        "bonne_direction": round(100 * sum(bonne_direction) / len(bonne_direction), 1),   # % de hausses / baisses bien prévues
         "couverture_intervalle": round(100 * sum(dedans) / len(dedans), 1),   # % de vrais prix dans l'intervalle à 90 %
     }
 
@@ -389,6 +396,7 @@ def calculer_prevision():
         if _cache_prevision["jour"] == date.today():
             return
         try:
+            debut_calcul = time.time()
             df, source = charger_cours()
             futur = prevoir_20_jours(df)                    # prévision des 20 prochains jours
             try:
@@ -409,6 +417,21 @@ def calculer_prevision():
                                 "borne_basse": round(b, 2), "borne_haute": round(h, 2)}
                                for i, (d, p, b, h) in enumerate(futur)],
                 "backtest": controle,
+                "modele": {                                 # réglages affichés dans l'interface (page « Le modèle »)
+                    "nom": "NeuralProphet",
+                    "n_lags": N_LAGS,                       # jours observés en entrée
+                    "horizon": HORIZON,                     # séances prévues
+                    "epochs": EPOCHS,
+                    "learning_rate": 0.01,
+                    "batch_size": 64,
+                    "quantiles": QUANTILES,
+                    "saisonnalite": "annuelle",
+                    "debut_apprentissage": str(df["ds"].min().date()),
+                    "fin_apprentissage": str(df["ds"].max().date()),
+                    "nb_seances": int(len(df)),
+                },
+                "calcule_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "duree_calcul_s": round(time.time() - debut_calcul, 1),
             }
             _cache_prevision.update(jour=date.today(), resultat=resultat, erreur=None)
         except Exception as e:

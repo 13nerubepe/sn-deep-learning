@@ -256,7 +256,7 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     }
 
     private messageErreur(e: HttpErrorResponse): string {
-        if (e.status === 0) return "L'API de Machine Learning ne répond pas. Lancez-la avec : python -m uvicorn main:app --port 8001";
+        if (e.status === 0) return 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez dans un instant.';
         return e.error?.detail ?? `Erreur ${e.status}`;
     }
 }

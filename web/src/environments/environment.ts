@@ -1,7 +1,9 @@
+// Adresse de l'API utilisée par « ng serve » (développement).
+// Par défaut, l'interface consomme le backend Django déjà en ligne : rien à lancer en local.
+// Le Machine Learning passe aussi par Django : routes /api/ml/... (aucune autre adresse à régler).
 export const environment = {
-    // Django API (rest-erpemployes). Production URL to set when the backend is deployed.
-    // apiUrl: 'http://127.0.0.1:8000/api'
-    apiUrl: 'http://localhost:8000/api',
-    // API de Machine Learning du projet Deep Learning (dossier ml-api/, FastAPI)
-    mlApiUrl: 'http://localhost:8001'
+    // API Django en ligne (dépôt rest-sn-deep-learning, déployée sur Render)
+    apiUrl: 'https://rest-sn-deep-learning-api.onrender.com/api'
+    // Pour travailler avec un Django lancé sur votre machine, remplacez par :
+    // apiUrl: 'http://localhost:8000/api'
 };

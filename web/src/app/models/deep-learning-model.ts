@@ -103,7 +103,25 @@ export interface Backtest {
     points: { date: string; reel: number; prevu: number; borne_basse?: number; borne_haute?: number }[];
     neuralprophet: ErreursPrevision;
     naif: ErreursPrevision;                                       // référence : le dernier prix répété
+    dernier_prix_connu?: number;                                  // prix au moment où la prévision a été faite
+    skill_score?: number | null;                                  // % : > 0 = mieux que la référence naïve
+    bonne_direction?: number;                                     // % de hausses / baisses bien prévues
     couverture_intervalle?: number;                               // % de vrais prix tombés dans l'intervalle à 90 %
+}
+
+// Réglages du modèle NeuralProphet utilisé par l'API
+export interface ModelePrevision {
+    nom: string;
+    n_lags: number;                                               // jours observés en entrée
+    horizon: number;                                              // séances prévues
+    epochs: number;
+    learning_rate: number;
+    batch_size: number;
+    quantiles: number[];
+    saisonnalite: string;
+    debut_apprentissage: string;
+    fin_apprentissage: string;
+    nb_seances: number;
 }
 
 export interface PrevisionAction {
@@ -116,4 +134,7 @@ export interface PrevisionAction {
     historique: PointPrix[];
     previsions: PointPrevision[];
     backtest?: Backtest | null;
+    modele?: ModelePrevision;
+    calcule_le?: string;                                          // date et heure du calcul (UTC, ISO)
+    duree_calcul_s?: number;
 }

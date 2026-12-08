@@ -40,7 +40,7 @@ export const appRoutes: Routes = [
             // Module 2 : prévision du cours de Merck sur 20 jours (NeuralProphet)
             { path: AppConstantRoute.Prevision_PATH, pathMatch: 'full', redirectTo: `${AppConstantRoute.Prevision_PATH}/prevision` },
             {
-                path: `${AppConstantRoute.Prevision_PATH}/:section`,            // prevision, fiabilite, tableau
+                path: `${AppConstantRoute.Prevision_PATH}/:section`,            // prevision, fiabilite, tableau, modele
                 title: 'Prévision Merck',
                 loadComponent: () => import('./app/pages/deep-learning/prevision/prevision').then((c) => c.PrevisionComponent),
                 data: { breadcrumb: 'Prévision' },

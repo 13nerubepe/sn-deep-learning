@@ -1,136 +1,266 @@
 <div class="flex flex-col gap-6">
 
     <!-- En-tête -->
-    <div class="card !mb-0 flex flex-wrap items-start justify-between gap-4">
-        <div class="flex items-center gap-3">
-            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <i class="pi pi-chart-line text-lg"></i>
+    <div class="card !mb-0 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <i class="pi pi-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="!m-0 !text-xl !font-semibold">Prévision du cours de Merck (MRK) sur 20 séances</h1>
+                    <span class="text-sm text-muted-color">Module 2 · NeuralProphet : 60 séances observées → 20 séances prévues, avec un intervalle de confiance</span>
+                </div>
             </div>
-            <div>
-                <h1 class="!m-0 !text-xl !font-semibold">Prévision du cours de Merck (MRK) sur 20 jours</h1>
-                <span class="text-sm text-muted-color">Module 2 · modèle de série temporelle NeuralProphet (60 jours observés → 20 jours prévus)</span>
-            </div>
+            <button pButton type="button" icon="pi pi-refresh" label="Actualiser" severity="secondary" [outlined]="true"
+                    [disabled]="chargement()" (click)="charger()"></button>
         </div>
-        <button pButton type="button" icon="pi pi-refresh" label="Actualiser" severity="secondary" [outlined]="true"
-                [disabled]="chargement()" (click)="charger()"></button>
+
+        @if (prevision(); as p) {
+            <div class="flex flex-wrap gap-2 text-xs">
+                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
+                    <i class="pi pi-calendar text-[11px]"></i>Dernière clôture : {{ p.derniere_date | date: 'dd/MM/yyyy' }}
+                </span>
+                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
+                    <i class="pi pi-database text-[11px]"></i>Source : {{ p.source }}
+                </span>
+                @if (p.calcule_le) {
+                    <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
+                        <i class="pi pi-clock text-[11px]"></i>Modèle entraîné le {{ p.calcule_le | date: 'dd/MM/yyyy à HH:mm' }}
+                    </span>
+                }
+                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
+                    <i class="pi pi-shield text-[11px]"></i>Intervalle de prévision à {{ niveau() }} %
+                </span>
+            </div>
+        }
     </div>
 
     <!-- Boutons des pages du module -->
     <app-navigation-pages [pages]="pages" [active]="section()" [base]="routes.Prevision_PATH" />
 
     @if (chargement()) {
-        <div class="card !mb-0 flex flex-col gap-3">
-            <span class="text-sm text-muted-color">
-                <i class="pi pi-spin pi-spinner mr-2"></i>Entraînement de NeuralProphet sur l'historique de Merck (environ 1 minute la première fois)…
-            </span>
+        <div class="card !mb-0 flex flex-col gap-4">
+            <div class="flex items-center gap-3 text-sm text-muted-color">
+                <i class="pi pi-spin pi-spinner text-primary"></i>
+                <span>Entraînement de NeuralProphet sur l'historique de Merck… Le premier calcul de la journée prend environ une minute.</span>
+            </div>
             @if (attente()) {
                 <p-message severity="info" [text]="attente()!" />
             }
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                @for (n of [1, 2, 3, 4]; track n) {
+                    <p-skeleton height="6rem" borderRadius="12px" />
+                }
+            </div>
             <p-skeleton height="22rem" borderRadius="16px" />
         </div>
     } @else if (erreur()) {
-        <p-message severity="error" [text]="erreur()!" />
+        <div class="card !mb-0 flex flex-col items-center gap-3 py-10 text-center">
+            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-500">
+                <i class="pi pi-exclamation-triangle text-xl"></i>
+            </div>
+            <span class="font-medium">La prévision n'est pas disponible</span>
+            <span class="max-w-xl text-sm text-muted-color">{{ erreur() }}</span>
+            <button pButton type="button" icon="pi pi-refresh" label="Réessayer" size="small" (click)="charger()"></button>
+        </div>
     } @else if (prevision(); as p) {
         @switch (section()) {
+
+            <!-- ==================== Page 2 : fiabilité (backtest) ==================== -->
             @case ('fiabilite') {
-                <!-- Page 2 : fiabilité du modèle (backtest) -->
-                <!-- Backtest : fiabilité du modèle -->
                 @if (p.backtest; as b) {
-                    <div class="card !mb-0 flex flex-col gap-4">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <h2 class="!m-0 !text-lg !font-semibold">Le modèle est-il fiable ? (backtest)</h2>
-                                <span class="text-sm text-muted-color">
-                                    On cache les {{ b.points.length }} derniers jours connus ({{ b.debut | date: 'dd/MM' }} → {{ b.fin | date: 'dd/MM/yyyy' }}), on les prévoit, puis on compare avec les vrais prix.
-                                </span>
-                            </div>
+                    <div class="card !mb-0 flex flex-col gap-1">
+                        <h2 class="!m-0 !text-lg !font-semibold">Le modèle est-il fiable ? (backtest)</h2>
+                        <span class="text-sm text-muted-color">
+                            On cache les {{ b.points.length }} dernières séances connues ({{ b.debut | date: 'dd/MM' }} → {{ b.fin | date: 'dd/MM/yyyy' }}),
+                            on les prévoit avec le même modèle, puis on compare avec les vrais prix.
+                        </span>
+                    </div>
+
+                    <!-- Indicateurs -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <div class="card !mb-0 flex flex-col gap-1">
+                            <span class="text-sm text-muted-color">Erreur moyenne (MAE)</span>
+                            <span class="text-2xl font-semibold tabular-nums">{{ b.neuralprophet.mae | number: '1.2-2' }} $</span>
+                            <span class="text-xs text-muted-color">Référence naïve : {{ b.naif.mae | number: '1.2-2' }} $</span>
+                        </div>
+                        <div class="card !mb-0 flex flex-col gap-1">
+                            <span class="text-sm text-muted-color"
+                                  pTooltip="1 − erreur du modèle / erreur de la référence naïve. Positif : le modèle fait mieux." tooltipPosition="top">
+                                Gain sur la référence naïve <i class="pi pi-info-circle text-xs"></i>
+                            </span>
                             @if (gainSurNaif() !== null) {
-                                <p-tag [value]="gainSurNaif()! >= 0
-                                            ? 'Erreur ' + (gainSurNaif()! | number: '1.0-0') + ' % plus faible que la référence naïve'
-                                            : 'Erreur ' + (-gainSurNaif()! | number: '1.0-0') + ' % plus forte que la référence naïve'"
-                                       [severity]="gainSurNaif()! >= 0 ? 'success' : 'warn'" />
+                                <span class="text-2xl font-semibold tabular-nums"
+                                      [class.text-green-600]="gainSurNaif()! >= 0" [class.text-red-600]="gainSurNaif()! < 0">
+                                    {{ gainSurNaif()! >= 0 ? '+' : '' }}{{ gainSurNaif() | number: '1.0-0' }} %
+                                </span>
                             }
+                            <span class="text-xs text-muted-color">Erreur en moins (+) ou en plus (−)</span>
                         </div>
-
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[32rem] border-collapse text-sm">
-                                <thead>
-                                    <tr class="border-b border-surface-200 text-left text-xs uppercase tracking-wide text-muted-color dark:border-surface-700">
-                                        <th class="py-2 pr-3">Modèle</th>
-                                        <th class="py-2 pr-3 text-right">MAE</th>
-                                        <th class="py-2 pr-3 text-right">RMSE</th>
-                                        <th class="py-2 text-right">MAPE</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr class="border-b border-surface-100 bg-primary/10 font-semibold dark:border-surface-800">
-                                        <td class="py-2 pr-3">NeuralProphet</td>
-                                        <td class="py-2 pr-3 text-right tabular-nums">{{ b.neuralprophet.mae | number: '1.2-2' }} $</td>
-                                        <td class="py-2 pr-3 text-right tabular-nums">{{ b.neuralprophet.rmse | number: '1.2-2' }} $</td>
-                                        <td class="py-2 text-right tabular-nums">{{ b.neuralprophet.mape | number: '1.2-2' }} %</td>
-                                    </tr>
-                                    <tr class="border-b border-surface-100 dark:border-surface-800">
-                                        <td class="py-2 pr-3">Référence naïve (dernier prix répété)</td>
-                                        <td class="py-2 pr-3 text-right tabular-nums">{{ b.naif.mae | number: '1.2-2' }} $</td>
-                                        <td class="py-2 pr-3 text-right tabular-nums">{{ b.naif.rmse | number: '1.2-2' }} $</td>
-                                        <td class="py-2 text-right tabular-nums">{{ b.naif.mape | number: '1.2-2' }} %</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="card !mb-0 flex flex-col gap-1">
+                            <span class="text-sm text-muted-color"
+                                  pTooltip="Part des séances où le modèle a prévu le bon sens (hausse ou baisse) par rapport au dernier prix connu. 50 % = hasard."
+                                  tooltipPosition="top">
+                                Bonne direction <i class="pi pi-info-circle text-xs"></i>
+                            </span>
+                            @if (b.bonne_direction != null) {
+                                <div class="flex items-center gap-2">
+                                    <span class="text-2xl font-semibold tabular-nums">{{ b.bonne_direction | number: '1.0-0' }} %</span>
+                                    <p-tag [value]="b.bonne_direction >= 60 ? 'Bon' : b.bonne_direction >= 50 ? 'Proche du hasard' : 'Faible'"
+                                           [severity]="severiteDirection(b.bonne_direction)" />
+                                </div>
+                            }
+                            <span class="text-xs text-muted-color">50 % = pile ou face</span>
                         </div>
-                        <p class="!m-0 text-xs text-muted-color">
-                            MAE : erreur moyenne en dollars · RMSE : pénalise davantage les grosses erreurs · MAPE : erreur moyenne en pourcentage du prix. Plus c'est bas, mieux c'est.
-                        </p>
-                        @if (b.couverture_intervalle != null) {
-                            <p class="!m-0 text-sm">
-                                <span class="font-medium">{{ b.couverture_intervalle | number: '1.0-0' }} %</span> des vrais prix sont tombés dans l'intervalle de prévision à {{ p.niveau_intervalle ?? 90 }} %
-                                <span class="text-muted-color">(un intervalle bien réglé en contient environ {{ p.niveau_intervalle ?? 90 }} %).</span>
-                            </p>
-                        }
-
-                        <div>
-                            <div class="mb-2 flex flex-wrap items-center gap-4 text-sm">
-                                <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" style="background:#2962ff"></span>Prix réel</span>
-                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" style="border-color:#ef6c00"></span>Prix prévu par NeuralProphet</span>
-                            </div>
-                            <div #graphiqueBacktest class="h-[18rem] w-full"></div>
+                        <div class="card !mb-0 flex flex-col gap-1">
+                            <span class="text-sm text-muted-color"
+                                  [pTooltip]="'Part des vrais prix tombés dans l\'intervalle. Un intervalle bien réglé en contient environ ' + niveau() + ' %.'"
+                                  tooltipPosition="top">
+                                Couverture de l'intervalle <i class="pi pi-info-circle text-xs"></i>
+                            </span>
+                            @if (b.couverture_intervalle != null) {
+                                <div class="flex items-center gap-2">
+                                    <span class="text-2xl font-semibold tabular-nums">{{ b.couverture_intervalle | number: '1.0-0' }} %</span>
+                                    <p-tag [value]="'cible ' + niveau() + ' %'" [severity]="severiteCouverture(b.couverture_intervalle)" />
+                                </div>
+                            }
+                            <span class="text-xs text-muted-color">Vrais prix dans l'intervalle</span>
                         </div>
                     </div>
-                }
 
-                @if (!p.backtest) {
+                    <!-- Verdict -->
+                    @if (gainSurNaif() !== null) {
+                        <p-message [severity]="gainSurNaif()! >= 0 ? 'success' : 'warn'">
+                            @if (gainSurNaif()! >= 0) {
+                                Sur cette période, NeuralProphet a fait mieux que la référence naïve : son erreur est {{ gainSurNaif() | number: '1.0-0' }} % plus faible.
+                            } @else {
+                                Sur cette période, NeuralProphet a fait moins bien que la référence naïve (« le prix ne bouge pas »).
+                                C'est fréquent pour une action très échangée : ses variations quotidiennes sont proches du hasard.
+                                La prévision centrale est donc à lire avec prudence ; l'intervalle donne une meilleure idée de l'incertitude.
+                            }
+                        </p-message>
+                    }
+
+                    <!-- Graphique -->
+                    <div class="card !mb-0">
+                        <div class="mb-3 flex flex-wrap items-center gap-4 text-sm">
+                            <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" [style.background]="couleurs.historique"></span>Prix réel</span>
+                            <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prix prévu par NeuralProphet</span>
+                            @if (b.couverture_intervalle != null) {
+                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" [style.border-color]="couleurs.prevision"></span>Intervalle à {{ niveau() }} %</span>
+                            }
+                        </div>
+                        <div #graphiqueBacktest class="h-[20rem] w-full"></div>
+                    </div>
+
+                    <!-- Erreurs : modèle et référence -->
+                    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                        <div class="card !mb-0 flex flex-col gap-3">
+                            <h3 class="!m-0 !text-base !font-semibold">Comparaison des erreurs</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse text-sm">
+                                    <thead>
+                                        <tr class="border-b border-surface-200 text-left text-xs uppercase tracking-wide text-muted-color dark:border-surface-700">
+                                            <th class="py-2 pr-3">Modèle</th>
+                                            <th class="py-2 pr-3 text-right">MAE</th>
+                                            <th class="py-2 pr-3 text-right">RMSE</th>
+                                            <th class="py-2 text-right">MAPE</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="border-b border-surface-100 dark:border-surface-800">
+                                            <td class="py-2 pr-3 font-medium">NeuralProphet</td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ b.neuralprophet.mae | number: '1.2-2' }} $</td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ b.neuralprophet.rmse | number: '1.2-2' }} $</td>
+                                            <td class="py-2 text-right tabular-nums">{{ b.neuralprophet.mape | number: '1.2-2' }} %</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="py-2 pr-3">Référence naïve <span class="text-xs text-muted-color">(dernier prix répété)</span></td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ b.naif.mae | number: '1.2-2' }} $</td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ b.naif.rmse | number: '1.2-2' }} $</td>
+                                            <td class="py-2 text-right tabular-nums">{{ b.naif.mape | number: '1.2-2' }} %</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <dl class="!m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-color">
+                                <dt class="font-semibold">MAE</dt><dd class="!m-0">erreur moyenne, en dollars</dd>
+                                <dt class="font-semibold">RMSE</dt><dd class="!m-0">pénalise davantage les grosses erreurs</dd>
+                                <dt class="font-semibold">MAPE</dt><dd class="!m-0">erreur moyenne en % du prix — plus c'est bas, mieux c'est</dd>
+                            </dl>
+                        </div>
+
+                        <div class="card !mb-0 flex flex-col gap-3">
+                            <h3 class="!m-0 !text-base !font-semibold">Séance par séance</h3>
+                            <p-table [value]="lignesBacktest()" [scrollable]="true" scrollHeight="16rem" styleClass="p-datatable-sm">
+                                <ng-template #header>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th class="text-right">Réel</th>
+                                        <th class="text-right">Prévu</th>
+                                        <th class="text-right">Écart</th>
+                                        <th class="text-center">Dans l'intervalle</th>
+                                    </tr>
+                                </ng-template>
+                                <ng-template #body let-l>
+                                    <tr>
+                                        <td>{{ l.date | date: 'dd/MM/yyyy' }}</td>
+                                        <td class="text-right tabular-nums">{{ l.reel | number: '1.2-2' }} $</td>
+                                        <td class="text-right tabular-nums">{{ l.prevu | number: '1.2-2' }} $</td>
+                                        <td class="text-right tabular-nums text-muted-color">
+                                            {{ l.erreur >= 0 ? '+' : '' }}{{ l.erreur | number: '1.2-2' }} $
+                                        </td>
+                                        <td class="text-center">
+                                            @if (l.dansIntervalle === true) {
+                                                <i class="pi pi-check-circle text-green-600"></i>
+                                            } @else if (l.dansIntervalle === false) {
+                                                <i class="pi pi-times-circle text-red-500"></i>
+                                            } @else {
+                                                <span class="text-muted-color">—</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                </ng-template>
+                            </p-table>
+                        </div>
+                    </div>
+                } @else {
                     <div class="card !mb-0 flex flex-col items-center gap-2 py-12 text-center text-muted-color">
                         <i class="pi pi-check-square text-3xl"></i>
                         <span class="font-medium">Backtest indisponible</span>
-                        <span class="text-sm">L'API n'a pas pu calculer le contrôle de fiabilité. Cliquez sur « Actualiser ».</span>
+                        <span class="text-sm">Le contrôle de fiabilité n'a pas pu être calculé. Cliquez sur « Actualiser ».</span>
                     </div>
                 }
             }
+
+            <!-- ==================== Page 3 : tableau des 20 séances ==================== -->
             @case ('tableau') {
-                <!-- Page 3 : prévision jour par jour -->
-                <!-- Tableau des 20 jours -->
                 <div class="card !mb-0">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="!m-0 !text-lg !font-semibold">Prévision jour par jour</h2>
+                        <div>
+                            <h2 class="!m-0 !text-lg !font-semibold">Prévision séance par séance</h2>
+                            <span class="text-sm text-muted-color">Jours fériés de la bourse de New York exclus · dernier cours : {{ p.dernier_cours | number: '1.2-2' }} $</span>
+                        </div>
                         <button pButton type="button" icon="pi pi-download" label="Exporter en CSV" severity="secondary" [outlined]="true" size="small" (click)="exporterCsv()"></button>
                     </div>
-                    <p-table [value]="p.previsions" [scrollable]="true" scrollHeight="28rem" styleClass="p-datatable-sm">
+                    <p-table [value]="p.previsions" styleClass="p-datatable-sm" [rowHover]="true">
                         <ng-template #header>
                             <tr>
-                                <th>Jour</th>
+                                <th>Séance</th>
                                 <th>Date</th>
                                 <th class="text-right">Prix prévu</th>
                                 @if (avecIntervalle()) {
-                                    <th class="text-right">Intervalle à {{ p.niveau_intervalle ?? 90 }} %</th>
+                                    <th class="text-right">Intervalle à {{ niveau() }} %</th>
                                 }
                                 <th class="text-right">Écart avec le dernier cours</th>
                             </tr>
                         </ng-template>
                         <ng-template #body let-ligne>
                             <tr>
-                                <td>J+{{ ligne.jour }}</td>
+                                <td><span class="rounded-md bg-surface-100 px-2 py-0.5 text-xs font-medium dark:bg-surface-800">J+{{ ligne.jour }}</span></td>
                                 <td>{{ jourSemaine(ligne.date) }} {{ ligne.date | date: 'dd/MM/yyyy' }}</td>
-                                <td class="text-right tabular-nums">{{ ligne.prix | number: '1.2-2' }} $</td>
+                                <td class="text-right font-medium tabular-nums">{{ ligne.prix | number: '1.2-2' }} $</td>
                                 @if (avecIntervalle()) {
                                     <td class="text-right tabular-nums text-muted-color">{{ ligne.borne_basse | number: '1.2-2' }} – {{ ligne.borne_haute | number: '1.2-2' }} $</td>
                                 }
@@ -144,16 +274,115 @@
                     </p-table>
                 </div>
             }
-            @default {
-                <!-- Page 1 : prévision et graphique -->
-                <!-- Indicateurs -->
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div class="card !mb-0">
-                        <span class="text-sm text-muted-color">Dernier cours connu</span>
-                        <div class="text-2xl font-semibold tabular-nums">{{ p.dernier_cours | number: '1.2-2' }} $</div>
-                        <span class="text-xs text-muted-color">au {{ p.derniere_date | date: 'dd/MM/yyyy' }}</span>
+
+            <!-- ==================== Page 4 : le modèle ==================== -->
+            @case ('modele') {
+                <div class="card !mb-0 flex flex-col gap-4">
+                    <div>
+                        <h2 class="!m-0 !text-lg !font-semibold">Comment fonctionne NeuralProphet ?</h2>
+                        <span class="text-sm text-muted-color">Un réseau de neurones (PyTorch) qui additionne trois composantes interprétables.</span>
                     </div>
-                    <div class="card !mb-0">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div class="flex flex-col gap-2 rounded-xl border border-surface-200 p-4 dark:border-surface-700">
+                            <i class="pi pi-arrow-up-right text-xl text-primary"></i>
+                            <span class="font-semibold">Tendance</span>
+                            <span class="text-sm text-muted-color">L'évolution de fond du prix sur plusieurs années, avec des points de rupture appris automatiquement.</span>
+                        </div>
+                        <div class="flex flex-col gap-2 rounded-xl border border-surface-200 p-4 dark:border-surface-700">
+                            <i class="pi pi-sync text-xl text-primary"></i>
+                            <span class="font-semibold">Saisonnalité annuelle</span>
+                            <span class="text-sm text-muted-color">Les effets qui reviennent chaque année à la même période (séries de Fourier).</span>
+                        </div>
+                        <div class="flex flex-col gap-2 rounded-xl border border-surface-200 p-4 dark:border-surface-700">
+                            <i class="pi pi-history text-xl text-primary"></i>
+                            <span class="font-semibold">Autorégression (AR-Net)</span>
+                            <span class="text-sm text-muted-color">
+                                Le réseau regarde les {{ p.modele?.n_lags ?? 60 }} dernières séances et prévoit directement les {{ p.horizon }} suivantes (une sortie par séance).
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <!-- Étapes du calcul -->
+                    <div class="card !mb-0 flex flex-col gap-3">
+                        <h3 class="!m-0 !text-base !font-semibold">Étapes du calcul</h3>
+                        <ol class="!m-0 flex flex-col gap-3 !pl-0">
+                            @for (etape of [
+                                { icone: 'pi pi-download', titre: 'Données', texte: 'Cours de clôture ajustés de Merck depuis 2015 (Yahoo Finance) ; la séance en cours est exclue.' },
+                                { icone: 'pi pi-cog', titre: 'Entraînement', texte: 'NeuralProphet apprend sur tout l\'historique, en jours ouvrés.' },
+                                { icone: 'pi pi-chart-line', titre: 'Prévision', texte: 'Les 20 prochaines séances, avec les quantiles 5 % et 95 % pour l\'intervalle.' },
+                                { icone: 'pi pi-calendar-times', titre: 'Calendrier boursier', texte: 'Les jours fériés de la bourse de New York sont retirés (Noël, Nouvel An, Thanksgiving…).' },
+                                { icone: 'pi pi-check-square', titre: 'Contrôle', texte: 'Backtest sur les 20 dernières séances connues, comparé à la référence naïve.' }
+                            ]; track etape.titre; let n = $index) {
+                                <li class="flex items-start gap-3">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{{ n + 1 }}</span>
+                                    <div class="flex flex-col">
+                                        <span class="font-medium"><i [class]="etape.icone + ' mr-1 text-xs text-muted-color'"></i>{{ etape.titre }}</span>
+                                        <span class="text-sm text-muted-color">{{ etape.texte }}</span>
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                    </div>
+
+                    <!-- Réglages -->
+                    <div class="card !mb-0 flex flex-col gap-3">
+                        <h3 class="!m-0 !text-base !font-semibold">Réglages du modèle</h3>
+                        @if (p.modele; as m) {
+                            <table class="w-full border-collapse text-sm">
+                                <tbody>
+                                    @for (r of [
+                                        ['Séances observées (n_lags)', m.n_lags],
+                                        ['Séances prévues (horizon)', m.horizon],
+                                        ['Intervalle de prévision', 'quantiles ' + (m.quantiles[0] * 100) + ' % – ' + (m.quantiles[1] * 100) + ' %'],
+                                        ['Saisonnalité', m.saisonnalite],
+                                        ['Époques', m.epochs],
+                                        ['Taux d\'apprentissage', m.learning_rate],
+                                        ['Taille des lots', m.batch_size],
+                                        ['Historique d\'apprentissage', (m.debut_apprentissage | date: 'dd/MM/yyyy') + ' → ' + (m.fin_apprentissage | date: 'dd/MM/yyyy')],
+                                        ['Nombre de séances', m.nb_seances]
+                                    ]; track r[0]) {
+                                        <tr class="border-b border-surface-100 last:border-0 dark:border-surface-800">
+                                            <td class="py-2 pr-3 text-muted-color">{{ r[0] }}</td>
+                                            <td class="py-2 text-right font-medium tabular-nums">{{ r[1] }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            @if (p.duree_calcul_s) {
+                                <span class="text-xs text-muted-color">Calcul complet (entraînement, prévision et backtest) : {{ p.duree_calcul_s | number: '1.0-0' }} s.</span>
+                            }
+                        } @else {
+                            <span class="text-sm text-muted-color">Les réglages ne sont pas fournis par cette version de l'API.</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="card !mb-0 flex flex-col gap-3">
+                    <h3 class="!m-0 !text-base !font-semibold">Limites à garder en tête</h3>
+                    <ul class="!m-0 flex flex-col gap-2 !pl-0 text-sm">
+                        @for (limite of [
+                            'Le modèle n\'utilise que l\'historique du prix : il ignore l\'actualité de Merck (résultats, essais cliniques, brevets) et le marché global.',
+                            'Les variations quotidiennes d\'une grande action sont proches du hasard : battre la référence naïve est difficile, et c\'est ce que mesure la page « Fiabilité ».',
+                            'L\'incertitude grandit avec l\'horizon : la prévision à J+20 est moins sûre que celle à J+1, ce que montre l\'élargissement de l\'intervalle.'
+                        ]; track $index) {
+                            <li class="flex items-start gap-2"><i class="pi pi-exclamation-circle mt-0.5 text-amber-500"></i><span>{{ limite }}</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <!-- ==================== Page 1 : prévision ==================== -->
+            @default {
+                <!-- Indicateurs -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="card !mb-0 flex flex-col gap-1">
+                        <span class="text-sm text-muted-color">Dernier cours</span>
+                        <span class="text-2xl font-semibold tabular-nums">{{ p.dernier_cours | number: '1.2-2' }} $</span>
+                        <span class="text-xs text-muted-color">Clôture du {{ p.derniere_date | date: 'dd/MM/yyyy' }}</span>
+                    </div>
+                    <div class="card !mb-0 flex flex-col gap-1">
                         <span class="text-sm text-muted-color">Prévision à J+{{ p.horizon }}</span>
                         <div class="flex items-center gap-2">
                             <span class="text-2xl font-semibold tabular-nums">{{ prixFinal() | number: '1.2-2' }} $</span>
@@ -162,37 +391,75 @@
                                        [severity]="variation()! >= 0 ? 'success' : 'danger'" />
                             }
                         </div>
-                        <span class="text-xs text-muted-color">au {{ p.previsions.at(-1)?.date | date: 'dd/MM/yyyy' }}</span>
+                        <span class="text-xs text-muted-color">Séance du {{ dernierPoint()?.date | date: 'dd/MM/yyyy' }}</span>
+                    </div>
+                    <div class="card !mb-0 flex flex-col gap-1">
                         @if (intervalleFinal(); as i) {
-                            <span class="block text-xs text-muted-color">Intervalle à {{ p.niveau_intervalle ?? 90 }} % : {{ i.bas | number: '1.2-2' }} – {{ i.haut | number: '1.2-2' }} $</span>
+                            <span class="text-sm text-muted-color">Intervalle à {{ niveau() }} % (J+{{ p.horizon }})</span>
+                            <span class="text-2xl font-semibold tabular-nums">{{ i.bas | number: '1.2-2' }} – {{ i.haut | number: '1.2-2' }} $</span>
+                            <span class="text-xs text-muted-color">± {{ i.demiLargeurPct | number: '1.1-1' }} % autour du cours actuel</span>
+                        } @else {
+                            <span class="text-sm text-muted-color">Fourchette prévue sur {{ p.horizon }} séances</span>
+                            <span class="text-2xl font-semibold tabular-nums">{{ fourchette()?.min | number: '1.2-2' }} – {{ fourchette()?.max | number: '1.2-2' }} $</span>
+                            <span class="text-xs text-muted-color">Plus bas et plus haut prévus</span>
                         }
                     </div>
-                    <div class="card !mb-0">
-                        <span class="text-sm text-muted-color">Fourchette prévue sur 20 jours</span>
-                        <div class="text-2xl font-semibold tabular-nums">
-                            {{ fourchette()?.min | number: '1.2-2' }} – {{ fourchette()?.max | number: '1.2-2' }} $
-                        </div>
-                        <span class="text-xs text-muted-color">Source des données : {{ p.source }}</span>
+                    <div class="card !mb-0 flex flex-col gap-1">
+                        <span class="text-sm text-muted-color">Lecture du signal</span>
+                        @if (tendance(); as t) {
+                            <div class="flex items-center gap-2">
+                                <i [class]="t.icone + ' text-lg'"
+                                   [class.text-green-600]="t.severite === 'success'"
+                                   [class.text-red-600]="t.severite === 'danger'"
+                                   [class.text-muted-color]="t.severite === 'secondary'"></i>
+                                <span class="text-lg font-semibold">{{ t.label }}</span>
+                            </div>
+                            <span class="text-xs text-muted-color">{{ t.detail }}</span>
+                        }
                     </div>
                 </div>
 
                 <!-- Graphique -->
                 <div class="card !mb-0">
-                    <div class="mb-3 flex flex-wrap items-center gap-4 text-sm">
-                        <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" style="background:#2962ff"></span>Historique (1 an)</span>
-                        <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" style="border-color:#ef6c00"></span>Prévision {{ p.horizon }} séances de bourse</span>
-                        @if (avecIntervalle()) {
-                            <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" style="border-color:#ef6c00"></span>Intervalle de prévision à {{ p.niveau_intervalle ?? 90 }} %</span>
-                        }
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-4 text-sm">
+                            <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" [style.background]="couleurs.historique"></span>Historique</span>
+                            <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prévision {{ p.horizon }} séances</span>
+                            @if (avecIntervalle()) {
+                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" [style.border-color]="couleurs.prevision"></span>Intervalle à {{ niveau() }} %</span>
+                            }
+                        </div>
+                        <div class="flex gap-1 rounded-lg bg-surface-100 p-1 dark:bg-surface-800" role="group" aria-label="Période affichée">
+                            @for (per of periodes; track per.id) {
+                                <button type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+                                        [class.bg-surface-0]="periode() === per.id" [class.dark:bg-surface-900]="periode() === per.id"
+                                        [class.shadow-sm]="periode() === per.id" [class.text-muted-color]="periode() !== per.id"
+                                        [attr.aria-pressed]="periode() === per.id" (click)="choisirPeriode(per.id)">{{ per.label }}</button>
+                            }
+                        </div>
                     </div>
                     <div #graphique class="h-[24rem] w-full"></div>
                 </div>
+
+                <!-- Lecture -->
+                @if (lecture().length) {
+                    <div class="card !mb-0 flex flex-col gap-3">
+                        <h3 class="!m-0 !text-base !font-semibold">Ce qu'il faut retenir</h3>
+                        <ul class="!m-0 flex flex-col gap-2 !pl-0">
+                            @for (phrase of lecture(); track $index) {
+                                <li class="flex items-start gap-2 text-sm">
+                                    <i class="pi pi-angle-right mt-0.5 text-primary"></i><span>{{ phrase }}</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
             }
         }
 
-        <p class="!m-0 text-xs text-muted-color">
-            Prévision indicative réalisée dans le cadre d'un projet de Deep Learning : ce n'est pas un conseil financier.
-            Un cours de bourse dépend d'événements imprévisibles.
+        <p class="!m-0 flex items-start gap-2 text-xs text-muted-color">
+            <i class="pi pi-info-circle mt-0.5"></i>
+            <span>Prévision indicative réalisée dans le cadre d'un projet de Deep Learning (M2 DS) : ce n'est pas un conseil en investissement. Un cours de bourse dépend d'événements imprévisibles.</span>
         </p>
     }
 

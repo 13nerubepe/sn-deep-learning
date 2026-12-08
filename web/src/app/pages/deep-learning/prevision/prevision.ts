@@ -11,17 +11,27 @@ import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
 import { ColorType, CrosshairMode, LineSeries, LineStyle, createChart } from 'lightweight-charts';
 import type { IChartApi } from 'lightweight-charts';
 
 import { PrevisionAction } from '@/app/models/deep-learning-model';
 import { DeepLearningService } from '@/app/pages/service/service/deep-learning-service';
 
-// Module 2 du projet Deep Learning : prévision du cours de Merck sur 20 jours avec NeuralProphet.
+type Periode = '3M' | '6M' | '1A';
+type Severite = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
+
+// Couleurs des graphiques (les mêmes dans la légende HTML)
+const COULEUR_HISTORIQUE = '#2962ff';
+const COULEUR_PREVISION = '#ef6c00';
+const COULEUR_INTERVALLE = 'rgba(239, 108, 0, 0.45)';
+
+// Module 2 du projet Deep Learning : prévision du cours de Merck sur 20 séances avec NeuralProphet.
+// Les données arrivent du backend Django (/api/ml/prevision/merck/), qui interroge l'API de Machine Learning.
 @Component({
     selector: 'app-prevision',
     standalone: true,
-    imports: [NavigationPages, DatePipe, DecimalPipe, ButtonDirective, Message, Skeleton, TableModule, Tag],
+    imports: [NavigationPages, DatePipe, DecimalPipe, ButtonDirective, Message, Skeleton, TableModule, Tag, Tooltip],
     templateUrl: './prevision.html'
 })
 export class PrevisionComponent implements OnDestroy {
@@ -34,18 +44,30 @@ export class PrevisionComponent implements OnDestroy {
     readonly pages: PageModule[] = [
         { id: 'prevision', label: 'Prévision', icon: 'pi pi-chart-line' },
         { id: 'fiabilite', label: 'Fiabilité (backtest)', icon: 'pi pi-check-square' },
-        { id: 'tableau', label: 'Tableau des 20 jours', icon: 'pi pi-table' }
+        { id: 'tableau', label: 'Tableau des 20 séances', icon: 'pi pi-table' },
+        { id: 'modele', label: 'Le modèle', icon: 'pi pi-sitemap' }
     ];
+
+    // Périodes d'historique proposées au-dessus du graphique (en séances de bourse)
+    readonly periodes: { id: Periode; label: string; seances: number }[] = [
+        { id: '3M', label: '3 mois', seances: 63 },
+        { id: '6M', label: '6 mois', seances: 126 },
+        { id: '1A', label: '1 an', seances: 250 }
+    ];
+    periode = signal<Periode>('6M');
+
+    readonly couleurs = { historique: COULEUR_HISTORIQUE, prevision: COULEUR_PREVISION };
 
     // Page affichée, lue dans l'adresse
     section = toSignal(this.route.paramMap.pipe(map((p) => p.get('section') ?? 'prevision')), { initialValue: 'prevision' });
 
     constructor() {
-        this.charger();                                           // la prévision est calculée une seule fois pour les 3 pages
-        // À chaque changement de page (ou de données), on redessine le graphique de la page affichée
+        this.charger();                                           // la prévision est calculée une seule fois pour toutes les pages
+        // À chaque changement de page, de période ou de données, on redessine le graphique de la page affichée
         effect(() => {
             const page = this.section();
             const p = this.prevision();
+            this.periode();
             if (!p || this.chargement()) return;
             setTimeout(() => {                                    // le conteneur du graphique est alors affiché
                 if (page === 'prevision') this.dessiner(p);
@@ -68,8 +90,11 @@ export class PrevisionComponent implements OnDestroy {
     private minuterie?: ReturnType<typeof setTimeout>;
     prevision = signal<PrevisionAction | null>(null);
 
-    // Indicateurs affichés en haut de la page
-    prixFinal = computed(() => this.prevision()?.previsions.at(-1)?.prix ?? null);
+    // ---------- Indicateurs de la page « Prévision » ----------
+
+    niveau = computed(() => this.prevision()?.niveau_intervalle ?? 90);
+    dernierPoint = computed(() => this.prevision()?.previsions.at(-1) ?? null);
+    prixFinal = computed(() => this.dernierPoint()?.prix ?? null);
     variation = computed(() => {
         const p = this.prevision();
         const fin = this.prixFinal();
@@ -80,17 +105,84 @@ export class PrevisionComponent implements OnDestroy {
         return prix.length ? { min: Math.min(...prix), max: Math.max(...prix) } : null;
     });
 
-    // Intervalle de prévision à 90 % au dernier jour (fourni par l'API avec les quantiles 5 % et 95 %)
+    // Intervalle de prévision au dernier jour (quantiles 5 % et 95 %)
     intervalleFinal = computed(() => {
-        const dernier = this.prevision()?.previsions.at(-1);
-        return dernier?.borne_basse != null && dernier?.borne_haute != null ? { bas: dernier.borne_basse, haut: dernier.borne_haute } : null;
+        const d = this.dernierPoint();
+        const p = this.prevision();
+        if (!d || !p || d.borne_basse == null || d.borne_haute == null) return null;
+        return {
+            bas: d.borne_basse,
+            haut: d.borne_haute,
+            demiLargeurPct: ((d.borne_haute - d.borne_basse) / 2 / p.dernier_cours) * 100   // ± x % autour du cours
+        };
     });
     avecIntervalle = computed(() => this.intervalleFinal() !== null);
 
-    // Le modèle fait-il mieux que la référence naïve (dernier prix répété) ?
+    // Tendance : on ne parle de hausse ou de baisse que si le dernier cours sort de l'intervalle à J+20
+    tendance = computed<{ label: string; severite: Severite; icone: string; detail: string } | null>(() => {
+        const p = this.prevision();
+        const v = this.variation();
+        const i = this.intervalleFinal();
+        if (!p || v === null) return null;
+        if (i && p.dernier_cours >= i.bas && p.dernier_cours <= i.haut) {
+            return {
+                label: 'Pas de tendance nette',
+                severite: 'secondary',
+                icone: 'pi pi-arrows-h',
+                detail: `Le cours actuel reste dans l'intervalle à ${this.niveau()} % : la variation prévue n'est pas significative.`
+            };
+        }
+        return v >= 0
+            ? { label: 'Tendance haussière', severite: 'success', icone: 'pi pi-arrow-up-right', detail: `Même la borne basse de l'intervalle dépasse le cours actuel.` }
+            : { label: 'Tendance baissière', severite: 'danger', icone: 'pi pi-arrow-down-right', detail: `Même la borne haute de l'intervalle reste sous le cours actuel.` };
+    });
+
+    // ---------- Indicateurs de la page « Fiabilité » ----------
+
+    // Le modèle fait-il mieux que la référence naïve (dernier prix répété) ? En % d'erreur en moins.
     gainSurNaif = computed(() => {
         const b = this.prevision()?.backtest;
-        return b && b.naif.mae > 0 ? (1 - b.neuralprophet.mae / b.naif.mae) * 100 : null;
+        if (!b) return null;
+        if (b.skill_score != null) return b.skill_score;
+        return b.naif.mae > 0 ? (1 - b.neuralprophet.mae / b.naif.mae) * 100 : null;
+    });
+
+    // Erreur jour par jour du backtest
+    lignesBacktest = computed(() => {
+        const b = this.prevision()?.backtest;
+        if (!b) return [];
+        return b.points.map((x, i) => ({
+            ...x,
+            jour: i + 1,
+            erreur: x.prevu - x.reel,
+            dansIntervalle: x.borne_basse != null && x.borne_haute != null ? x.reel >= x.borne_basse && x.reel <= x.borne_haute : null
+        }));
+    });
+
+    // Phrases de lecture, construites à partir des chiffres (page « Prévision »)
+    lecture = computed(() => {
+        const p = this.prevision();
+        const v = this.variation();
+        const i = this.intervalleFinal();
+        const g = this.gainSurNaif();
+        if (!p || v === null) return [];
+        const phrases: string[] = [];
+        phrases.push(
+            `Le modèle prévoit ${this.format(this.prixFinal()!)} $ dans ${p.horizon} séances, soit ${v >= 0 ? '+' : ''}${this.format(v)} % par rapport au dernier cours (${this.format(p.dernier_cours)} $).`
+        );
+        if (i) {
+            phrases.push(
+                `Dans ${this.niveau()} % des cas, le prix devrait se situer entre ${this.format(i.bas)} $ et ${this.format(i.haut)} $ (± ${this.format(i.demiLargeurPct, 1)} %) : c'est cette fourchette qui traduit l'incertitude réelle.`
+            );
+        }
+        if (g !== null) {
+            phrases.push(
+                g >= 0
+                    ? `Sur les ${p.backtest!.points.length} dernières séances connues, son erreur était ${this.format(g, 0)} % plus faible que celle de la référence naïve.`
+                    : `Sur les ${p.backtest!.points.length} dernières séances connues, son erreur était ${this.format(-g, 0)} % plus forte que celle de la référence naïve (« le prix ne bouge pas ») : à lire avec prudence.`
+            );
+        }
+        return phrases;
     });
 
     ngOnDestroy(): void {
@@ -100,29 +192,38 @@ export class PrevisionComponent implements OnDestroy {
         this.chartBacktest?.remove();
     }
 
+    choisirPeriode(id: Periode): void {
+        this.periode.set(id);
+    }
+
     // Jour de la semaine en français (lun., mar.…)
     jourSemaine(date: string): string {
         return new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' });
     }
 
-    // Télécharge la prévision des 20 jours au format CSV (ouvrable dans Excel)
+    // Couleur d'un indicateur de qualité (vert = bon, orange = moyen, rouge = mauvais)
+    severiteDirection(pct: number | undefined): Severite {
+        if (pct == null) return 'secondary';
+        return pct >= 60 ? 'success' : pct >= 50 ? 'warn' : 'danger';
+    }
+    severiteCouverture(pct: number | undefined): Severite {
+        if (pct == null) return 'secondary';
+        const cible = this.niveau();
+        return Math.abs(pct - cible) <= 10 ? 'success' : Math.abs(pct - cible) <= 25 ? 'warn' : 'danger';
+    }
+
+    // Télécharge la prévision des 20 séances au format CSV (ouvrable dans Excel)
     exporterCsv(): void {
         const p = this.prevision();
         if (!p) return;
+        const nombre = (x: number | undefined) => (x == null ? '' : x.toFixed(2).replace('.', ','));
         const lignes = [
             'jour;date;prix_prevu_usd;borne_basse_90_usd;borne_haute_90_usd;ecart_dernier_cours_pct',
             ...p.previsions.map((x) =>
-                [
-                    `J+${x.jour}`,
-                    x.date,
-                    x.prix.toFixed(2).replace('.', ','),
-                    x.borne_basse?.toFixed(2).replace('.', ',') ?? '',
-                    x.borne_haute?.toFixed(2).replace('.', ',') ?? '',
-                    ((x.prix / p.dernier_cours - 1) * 100).toFixed(2).replace('.', ',')
-                ].join(';')
+                [`J+${x.jour}`, x.date, nombre(x.prix), nombre(x.borne_basse), nombre(x.borne_haute), nombre((x.prix / p.dernier_cours - 1) * 100)].join(';')
             )
         ];
-        const blob = new Blob(['\ufeff' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' });   // \ufeff : accents lisibles dans Excel
+        const blob = new Blob(['﻿' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' });   // ﻿ : accents lisibles dans Excel
         const lien = document.createElement('a');
         lien.href = URL.createObjectURL(blob);
         lien.download = `prevision_${p.action}_${p.derniere_date}.csv`;
@@ -147,9 +248,9 @@ export class PrevisionComponent implements OnDestroy {
                 if (provisoire && this.essais < this.ESSAIS_MAX) {
                     this.essais++;
                     this.attente.set(
-                        e.status === 503
-                            ? `${e.error?.detail ?? 'La prévision est en cours de calcul.'} Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
-                            : `Le serveur de calcul se réveille (hébergement gratuit, jusqu'à 1 minute). Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
+                        e.status === 503 && e.error?.detail
+                            ? `${e.error.detail} Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
+                            : `Le serveur de calcul démarre (hébergement gratuit, jusqu'à 1 minute). Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
                     );
                     this.minuterie = setTimeout(() => this.charger(false), 20000);
                     return;
@@ -157,88 +258,96 @@ export class PrevisionComponent implements OnDestroy {
                 this.attente.set(null);
                 this.erreur.set(
                     e.status === 0
-                        ? "L'API de Machine Learning ne répond pas. En local, lancez-la avec : python -m uvicorn main:app --port 8001"
-                        : (e.error?.detail ?? `Erreur ${e.status}`)
+                        ? 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis cliquez sur « Actualiser ».'
+                        : (e.error?.detail ?? `Le serveur a renvoyé une erreur (${e.status}). Cliquez sur « Actualiser » pour réessayer.`)
                 );
                 this.chargement.set(false);
             }
         });
     }
 
-    // ---------- Graphique : historique (bleu) et prévision (orange, en pointillés) ----------
+    // ---------- Graphique : historique (bleu), prévision (orange) et intervalle (pointillés) ----------
 
     private dessiner(p: PrevisionAction): void {
         const conteneur = this.graphique?.nativeElement;
         if (!conteneur) return;
         this.chart?.remove();
-        this.chart = createChart(conteneur, {
-            autoSize: true,
-            crosshair: { mode: CrosshairMode.Normal },
-            rightPriceScale: { borderVisible: false },
-            timeScale: { borderVisible: false, rightOffset: 3 },
-            localization: { locale: 'fr-FR', priceFormatter: (prix: number) => `${prix.toFixed(2)} $` }
-        });
+        this.chart = createChart(conteneur, this.optionsGraphique(3));
         this.appliquerTheme();
 
-        const historique = this.chart.addSeries(LineSeries, { color: '#2962ff', lineWidth: 2, title: 'Historique' });
-        historique.setData(p.historique.map((x) => ({ time: x.date, value: x.prix })));
+        const seances = this.periodes.find((x) => x.id === this.periode())?.seances ?? 126;
+        const historique = this.chart.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: 'Historique', priceLineVisible: false });
+        historique.setData(p.historique.slice(-seances).map((x) => ({ time: x.date, value: x.prix })));
 
         const dernier = p.historique.at(-1);
+        const depart = dernier ? [{ time: dernier.date, value: dernier.prix }] : [];   // relie la prévision au dernier prix connu
         const prevision = this.chart.addSeries(LineSeries, {
-            color: '#ef6c00',
+            color: COULEUR_PREVISION,
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
-            title: `Prévision ${p.horizon} j`
+            title: `Prévision J+${p.horizon}`,
+            priceLineVisible: false
         });
-        prevision.setData([
-            ...(dernier ? [{ time: dernier.date, value: dernier.prix }] : []),   // relie la prévision au dernier prix connu
-            ...p.previsions.map((x) => ({ time: x.date, value: x.prix }))
-        ]);
+        prevision.setData([...depart, ...p.previsions.map((x) => ({ time: x.date, value: x.prix }))]);
 
-        // Intervalle de prévision à 90 % : deux lignes fines en pointillés autour de la prévision
         if (this.avecIntervalle()) {
-            for (const [cle, titre] of [['borne_basse', 'Borne basse 90 %'], ['borne_haute', 'Borne haute 90 %']] as const) {
+            for (const cle of ['borne_basse', 'borne_haute'] as const) {
                 const borne = this.chart.addSeries(LineSeries, {
-                    color: 'rgba(239, 108, 0, 0.45)',
+                    color: COULEUR_INTERVALLE,
                     lineWidth: 1,
                     lineStyle: LineStyle.Dotted,
-                    title: titre,
                     lastValueVisible: false,
-                    priceLineVisible: false
+                    priceLineVisible: false,
+                    crosshairMarkerVisible: false
                 });
-                borne.setData([
-                    ...(dernier ? [{ time: dernier.date, value: dernier.prix }] : []),
-                    ...p.previsions.map((x) => ({ time: x.date, value: x[cle] ?? x.prix }))
-                ]);
+                borne.setData([...depart, ...p.previsions.map((x) => ({ time: x.date, value: x[cle] ?? x.prix }))]);
             }
         }
         this.chart.timeScale().fitContent();
-
-        // Suit le passage clair / sombre de l'application
-        this.observateurTheme?.disconnect();
-        this.observateurTheme = new MutationObserver(() => this.appliquerTheme());
-        this.observateurTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        this.suivreTheme();
     }
 
-    // ---------- Graphique du backtest : vrais prix (bleu) et prix prévus (orange) ----------
+    // ---------- Graphique du backtest : vrais prix (bleu), prévus (orange) et intervalle ----------
 
     private dessinerBacktest(p: PrevisionAction): void {
         const conteneur = this.graphiqueBacktest?.nativeElement;
         if (!conteneur || !p.backtest) return;
         this.chartBacktest?.remove();
-        this.chartBacktest = createChart(conteneur, {
+        this.chartBacktest = createChart(conteneur, this.optionsGraphique(1));
+        this.appliquerTheme();
+        const points = p.backtest.points;
+        const reel = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: 'Prix réel', priceLineVisible: false });
+        reel.setData(points.map((x) => ({ time: x.date, value: x.reel })));
+        const prevu = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_PREVISION, lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'Prévu', priceLineVisible: false });
+        prevu.setData(points.map((x) => ({ time: x.date, value: x.prevu })));
+        if (points.some((x) => x.borne_basse != null)) {
+            for (const cle of ['borne_basse', 'borne_haute'] as const) {
+                const borne = this.chartBacktest.addSeries(LineSeries, {
+                    color: COULEUR_INTERVALLE, lineWidth: 1, lineStyle: LineStyle.Dotted,
+                    lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false
+                });
+                borne.setData(points.map((x) => ({ time: x.date, value: x[cle] ?? x.prevu })));
+            }
+        }
+        this.chartBacktest.timeScale().fitContent();
+        this.suivreTheme();
+    }
+
+    private optionsGraphique(marge: number) {
+        return {
             autoSize: true,
             crosshair: { mode: CrosshairMode.Normal },
             rightPriceScale: { borderVisible: false },
-            timeScale: { borderVisible: false },
+            timeScale: { borderVisible: false, rightOffset: marge },
             localization: { locale: 'fr-FR', priceFormatter: (prix: number) => `${prix.toFixed(2)} $` }
-        });
-        this.appliquerTheme();
-        const reel = this.chartBacktest.addSeries(LineSeries, { color: '#2962ff', lineWidth: 2, title: 'Prix réel' });
-        reel.setData(p.backtest.points.map((x) => ({ time: x.date, value: x.reel })));
-        const prevu = this.chartBacktest.addSeries(LineSeries, { color: '#ef6c00', lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'Prévu' });
-        prevu.setData(p.backtest.points.map((x) => ({ time: x.date, value: x.prevu })));
-        this.chartBacktest.timeScale().fitContent();
+        };
+    }
+
+    // Suit le passage clair / sombre de l'application
+    private suivreTheme(): void {
+        this.observateurTheme?.disconnect();
+        this.observateurTheme = new MutationObserver(() => this.appliquerTheme());
+        this.observateurTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
 
     private appliquerTheme(): void {
@@ -251,5 +360,9 @@ export class PrevisionComponent implements OnDestroy {
                 grid: { vertLines: { color: grille }, horzLines: { color: grille } }
             });
         }
+    }
+
+    private format(x: number, decimales = 2): string {
+        return x.toFixed(decimales);                              // même format que les nombres affichés (144.56)
     }
 }
