@@ -6,7 +6,7 @@ import { EntreeHistorique, ExempleImage, GraphiqueNotebook, InfoClassification, 
 import { environment } from '@/environments/environment';
 
 // Appels au Machine Learning via le backend Django (dépôt rest-sn-deep-learning, routes /api/ml/...).
-// Chemin d'un appel : Angular -> Django (/api/ml/...) -> API FastAPI (ml-api/).
+// Chemin d'un appel : Angular -> Django (/api/ml/...) -> API FastAPI (dossier ml-api/ du dépôt rest-sn-deep-learning).
 // Angular n'a donc qu'une seule adresse d'API : environment.apiUrl.
 @Injectable({
     providedIn: 'root'
@@ -61,7 +61,7 @@ export class DeepLearningService {
     // ---------- Module 2 : prévision du cours de Merck ----------
 
     // Prévision publiée avec l'interface (fichier statique, affiché instantanément)
-    // Générée par ml-api/generer_snapshot.py dans web/public/donnees/.
+    // Générée chaque soir par la tâche GitHub « Prévision Merck quotidienne » dans web/public/donnees/.
     getPrevisionPubliee(): Observable<PrevisionAction> {
         return this.http.get<PrevisionAction>('donnees/prevision-merck.json');
     }

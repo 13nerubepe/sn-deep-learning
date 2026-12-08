@@ -1,4 +1,6 @@
 # Recalcule la prévision Merck (NeuralProphet) et la publie avec l'interface Angular.
+# Le code du modèle vient du dépôt backend rest-sn-deep-learning (dossier ml-api/) ;
+# ce dépôt-ci ne contient que l'interface web.
 #
 # Le fichier web/public/donnees/prevision-merck.json est commité sur main, puis recopié sur dev
 # (branche déployée par Netlify) : le site se redéploie et la page « Prévision Merck »
@@ -11,11 +13,8 @@ on:
   workflow_dispatch:                # bouton « Run workflow » pour lancer le calcul à la main
   push:
     branches: [main]
-    paths:                          # recalcul quand le code du modèle change
+    paths:
       - ".github/workflows/prevision-merck.yml"
-      - "ml-api/main.py"
-      - "ml-api/generer_snapshot.py"
-      - "ml-api/requirements.txt"
 
 permissions:
   contents: write
@@ -34,18 +33,24 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Code du modèle (dépôt rest-sn-deep-learning)
+        uses: actions/checkout@v4
+        with:
+          repository: 13nerubepe/rest-sn-deep-learning
+          path: backend
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: ml-api/requirements.txt
+          cache-dependency-path: backend/ml-api/requirements.txt
 
       - name: Installation des bibliothèques
-        run: pip install -r ml-api/requirements.txt
+        run: pip install -r backend/ml-api/requirements.txt
 
       - name: Calcul de la prévision (NeuralProphet, 100 époques)
-        working-directory: ml-api
-        run: python generer_snapshot.py ../web/public/donnees/prevision-merck.json
+        working-directory: backend/ml-api
+        run: python generer_snapshot.py "$GITHUB_WORKSPACE/web/public/donnees/prevision-merck.json"
 
       - name: Publication sur main et dev
         run: |

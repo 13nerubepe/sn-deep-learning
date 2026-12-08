@@ -1,4 +1,4 @@
-// Modèles de données de l'API de Machine Learning (dossier ml-api/)
+// Modèles de données du Machine Learning (renvoyées par Django, routes /api/ml/...)
 
 // ---------- Module 1 : classification d'images ----------
 
