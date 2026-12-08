@@ -15,6 +15,7 @@ on:
       - ".github/workflows/prevision-merck.yml"
       - "ml-api/main.py"
       - "ml-api/generer_snapshot.py"
+      - "ml-api/requirements.txt"
 
 permissions:
   contents: write
