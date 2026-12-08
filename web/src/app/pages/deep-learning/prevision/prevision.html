@@ -12,8 +12,8 @@
                     <span class="text-sm text-muted-color">Module 2 · NeuralProphet : 60 séances observées → 20 séances prévues, avec un intervalle de confiance</span>
                 </div>
             </div>
-            <button pButton type="button" icon="pi pi-refresh" label="Actualiser" severity="secondary" [outlined]="true"
-                    [disabled]="chargement()" (click)="charger()"></button>
+            <button pButton type="button" [icon]="actualisation() ? 'pi pi-spin pi-refresh' : 'pi pi-refresh'" label="Actualiser"
+                    severity="secondary" [outlined]="true" [disabled]="actualisation()" (click)="charger()"></button>
         </div>
 
         @if (prevision(); as p) {
@@ -41,13 +41,6 @@
 
     @if (chargement()) {
         <div class="card !mb-0 flex flex-col gap-4">
-            <div class="flex items-center gap-3 text-sm text-muted-color">
-                <i class="pi pi-spin pi-spinner text-primary"></i>
-                <span>Entraînement de NeuralProphet sur l'historique de Merck… Le premier calcul de la journée prend environ une minute.</span>
-            </div>
-            @if (attente()) {
-                <p-message severity="info" [text]="attente()!" />
-            }
             <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                 @for (n of [1, 2, 3, 4]; track n) {
                     <p-skeleton height="6rem" borderRadius="12px" />

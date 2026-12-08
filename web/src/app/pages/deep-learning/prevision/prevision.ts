@@ -82,11 +82,11 @@ export class PrevisionComponent implements OnDestroy {
     private chartBacktest?: IChartApi;
     private observateurTheme?: MutationObserver;
 
-    chargement = signal(true);
+    chargement = signal(true);                                    // vrai tant qu'aucune prévision n'est affichée
+    actualisation = signal(false);                                // calcul en direct en cours (icône du bouton seulement)
     erreur = signal<string | null>(null);
-    attente = signal<string | null>(null);                        // message pendant que le serveur calcule ou se réveille
     private essais = 0;
-    private readonly ESSAIS_MAX = 12;                             // 12 essais × 20 s = 4 minutes maximum
+    private readonly ESSAIS_MAX = 12;                             // 12 essais × 20 s : le temps que le serveur gratuit démarre
     private minuterie?: ReturnType<typeof setTimeout>;
     prevision = signal<PrevisionAction | null>(null);
 
@@ -231,39 +231,52 @@ export class PrevisionComponent implements OnDestroy {
         URL.revokeObjectURL(lien.href);
     }
 
+    // 1) La prévision publiée avec le site s'affiche tout de suite.
+    // 2) Le calcul en direct (Django -> API ML) la remplace dès qu'il est prêt, sans message d'attente.
     charger(manuel = true): void {
         if (manuel) this.essais = 0;
         clearTimeout(this.minuterie);
-        this.chargement.set(true);
         this.erreur.set(null);
+        this.chargement.set(this.prevision() === null);
+        if (manuel && this.prevision() === null) {
+            this.service.getPrevisionPubliee().subscribe({
+                next: (publiee) => this.afficher(publiee),
+                error: () => {}                                   // pas de fichier publié : on attend le calcul en direct
+            });
+        }
+        this.actualiser();
+    }
+
+    private actualiser(): void {
+        this.actualisation.set(true);
         this.service.getPrevisionMerck().subscribe({
-            next: (prevision) => {
-                this.prevision.set(prevision);
-                this.attente.set(null);
-                this.chargement.set(false);                           // l'effet du constructeur dessine le graphique
+            next: (directe) => {
+                this.actualisation.set(false);
+                this.afficher(directe);
             },
             error: (e: HttpErrorResponse) => {
-                // 503 : prévision en cours de calcul ; 0, 502, 504 : serveur gratuit en train de se réveiller
-                const provisoire = [0, 502, 503, 504].includes(e.status);
-                if (provisoire && this.essais < this.ESSAIS_MAX) {
+                // 503 : calcul en cours ; 0, 502, 504 : serveur gratuit en train de démarrer -> nouvel essai discret
+                if ([0, 502, 503, 504].includes(e.status) && this.essais < this.ESSAIS_MAX) {
                     this.essais++;
-                    this.attente.set(
-                        e.status === 503 && e.error?.detail
-                            ? `${e.error.detail} Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
-                            : `Le serveur de calcul démarre (hébergement gratuit, jusqu'à 1 minute). Nouvel essai automatique dans 20 s (${this.essais}/${this.ESSAIS_MAX}).`
-                    );
-                    this.minuterie = setTimeout(() => this.charger(false), 20000);
+                    this.minuterie = setTimeout(() => this.actualiser(), 20000);
                     return;
                 }
-                this.attente.set(null);
-                this.erreur.set(
-                    e.status === 0
-                        ? 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis cliquez sur « Actualiser ».'
-                        : (e.error?.detail ?? `Le serveur a renvoyé une erreur (${e.status}). Cliquez sur « Actualiser » pour réessayer.`)
-                );
-                this.chargement.set(false);
+                this.actualisation.set(false);
+                if (this.prevision() === null) {                  // rien à montrer : seulement dans ce cas, on le dit
+                    this.erreur.set('La prévision est momentanément indisponible. Cliquez sur « Réessayer » dans quelques instants.');
+                    this.chargement.set(false);
+                }
             }
         });
+    }
+
+    // Garde la prévision la plus récente (clôture la plus récente, puis calcul le plus récent)
+    private afficher(nouvelle: PrevisionAction): void {
+        const actuelle = this.prevision();
+        const cle = (p: PrevisionAction) => `${p.derniere_date}|${p.calcule_le ?? ''}`;
+        if (!actuelle || cle(nouvelle) >= cle(actuelle)) this.prevision.set(nouvelle);
+        this.erreur.set(null);
+        this.chargement.set(false);                               // l'effet du constructeur dessine le graphique
     }
 
     // ---------- Graphique : historique (bleu), prévision (orange) et intervalle (pointillés) ----------

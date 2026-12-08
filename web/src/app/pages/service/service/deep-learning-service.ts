@@ -60,7 +60,13 @@ export class DeepLearningService {
 
     // ---------- Module 2 : prévision du cours de Merck ----------
 
-    // Historique de la dernière année, prévision des 20 prochaines séances et backtest
+    // Prévision publiée avec l'interface (fichier statique, affiché instantanément)
+    // Générée par ml-api/generer_snapshot.py dans web/public/donnees/.
+    getPrevisionPubliee(): Observable<PrevisionAction> {
+        return this.http.get<PrevisionAction>('donnees/prevision-merck.json');
+    }
+
+    // Historique de la dernière année, prévision des 20 prochaines séances et backtest (calcul en direct)
     getPrevisionMerck(): Observable<PrevisionAction> {
         return this.http.get<PrevisionAction>(`${this.mlUrl}/prevision/merck/`);
     }

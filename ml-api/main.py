@@ -390,50 +390,58 @@ def backtest(df):
     }
 
 
+def construire_resultat():
+    """Calcule la prévision complète (cours, 20 séances prévues, backtest, réglages) et la renvoie.
+
+    Utilisée par l'API (cache du jour) et par generer_snapshot.py (fichier JSON publié avec l'interface).
+    """
+    debut_calcul = time.time()
+    df, source = charger_cours()
+    futur = prevoir_20_jours(df)                    # prévision des 20 prochains jours
+    try:
+        controle = backtest(df)                     # fiabilité mesurée sur les 20 derniers jours connus
+    except Exception:
+        controle = None                             # la prévision reste affichée sans le backtest
+    historique = df.tail(250)
+    resultat = {
+        "action": TICKER,
+        "source": source,
+        "horizon": HORIZON,
+        "niveau_intervalle": round((QUANTILES[1] - QUANTILES[0]) * 100),   # 90 (%)
+        "dernier_cours": round(float(df["y"].iloc[-1]), 2),
+        "derniere_date": str(df["ds"].max().date()),
+        "historique": [{"date": str(d.date()), "prix": round(float(p), 2)}
+                       for d, p in zip(historique["ds"], historique["y"])],
+        "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2),
+                        "borne_basse": round(b, 2), "borne_haute": round(h, 2)}
+                       for i, (d, p, b, h) in enumerate(futur)],
+        "backtest": controle,
+        "modele": {                                 # réglages affichés dans l'interface (page « Le modèle »)
+            "nom": "NeuralProphet",
+            "n_lags": N_LAGS,                       # jours observés en entrée
+            "horizon": HORIZON,                     # séances prévues
+            "epochs": EPOCHS,
+            "learning_rate": 0.01,
+            "batch_size": 64,
+            "quantiles": QUANTILES,
+            "saisonnalite": "annuelle",
+            "debut_apprentissage": str(df["ds"].min().date()),
+            "fin_apprentissage": str(df["ds"].max().date()),
+            "nb_seances": int(len(df)),
+        },
+        "calcule_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "duree_calcul_s": round(time.time() - debut_calcul, 1),
+    }
+    return resultat
+
+
 def calculer_prevision():
-    """Calcule la prévision du jour (cours, 20 jours prévus, backtest) et la met en cache."""
+    """Calcule la prévision du jour et la met en cache."""
     with _verrou_prevision:                                 # si un calcul tourne déjà, on attend qu'il finisse
         if _cache_prevision["jour"] == date.today():
             return
         try:
-            debut_calcul = time.time()
-            df, source = charger_cours()
-            futur = prevoir_20_jours(df)                    # prévision des 20 prochains jours
-            try:
-                controle = backtest(df)                     # fiabilité mesurée sur les 20 derniers jours connus
-            except Exception:
-                controle = None                             # la prévision reste affichée sans le backtest
-            historique = df.tail(250)
-            resultat = {
-                "action": TICKER,
-                "source": source,
-                "horizon": HORIZON,
-                "niveau_intervalle": round((QUANTILES[1] - QUANTILES[0]) * 100),   # 90 (%)
-                "dernier_cours": round(float(df["y"].iloc[-1]), 2),
-                "derniere_date": str(df["ds"].max().date()),
-                "historique": [{"date": str(d.date()), "prix": round(float(p), 2)}
-                               for d, p in zip(historique["ds"], historique["y"])],
-                "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2),
-                                "borne_basse": round(b, 2), "borne_haute": round(h, 2)}
-                               for i, (d, p, b, h) in enumerate(futur)],
-                "backtest": controle,
-                "modele": {                                 # réglages affichés dans l'interface (page « Le modèle »)
-                    "nom": "NeuralProphet",
-                    "n_lags": N_LAGS,                       # jours observés en entrée
-                    "horizon": HORIZON,                     # séances prévues
-                    "epochs": EPOCHS,
-                    "learning_rate": 0.01,
-                    "batch_size": 64,
-                    "quantiles": QUANTILES,
-                    "saisonnalite": "annuelle",
-                    "debut_apprentissage": str(df["ds"].min().date()),
-                    "fin_apprentissage": str(df["ds"].max().date()),
-                    "nb_seances": int(len(df)),
-                },
-                "calcule_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "duree_calcul_s": round(time.time() - debut_calcul, 1),
-            }
-            _cache_prevision.update(jour=date.today(), resultat=resultat, erreur=None)
+            _cache_prevision.update(jour=date.today(), resultat=construire_resultat(), erreur=None)
         except Exception as e:
             _cache_prevision["erreur"] = str(e)
 
