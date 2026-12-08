@@ -86,6 +86,8 @@ export interface PointPrix {
 
 export interface PointPrevision extends PointPrix {
     jour: number;
+    borne_basse?: number;                                         // intervalle de prévision à 90 % (quantile 5 %)
+    borne_haute?: number;                                         // intervalle de prévision à 90 % (quantile 95 %)
 }
 
 // Backtest : prévision des 20 derniers jours connus comparée aux vrais prix
@@ -98,15 +100,17 @@ export interface ErreursPrevision {
 export interface Backtest {
     debut: string;
     fin: string;
-    points: { date: string; reel: number; prevu: number }[];
+    points: { date: string; reel: number; prevu: number; borne_basse?: number; borne_haute?: number }[];
     neuralprophet: ErreursPrevision;
     naif: ErreursPrevision;                                       // référence : le dernier prix répété
+    couverture_intervalle?: number;                               // % de vrais prix tombés dans l'intervalle à 90 %
 }
 
 export interface PrevisionAction {
     action: string;
     source: string;
     horizon: number;
+    niveau_intervalle?: number;                                   // 90 : niveau de l'intervalle de prévision (%)
     dernier_cours: number;
     derniere_date: string;
     historique: PointPrix[];

@@ -24,6 +24,8 @@ import numpy as np                                         # calculs sur les tab
 import pandas as pd                                        # tableaux de données
 import torch                                               # PyTorch
 import torch.nn as nn                                      # couches de réseau
+from pandas.tseries.holiday import (AbstractHolidayCalendar, Holiday, nearest_workday, sunday_to_monday,
+    USMartinLutherKingJr, USPresidentsDay, GoodFriday, USMemorialDay, USLaborDay, USThanksgivingDay)
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware         # autorise le frontend Angular à appeler l'API
 from fastapi.staticfiles import StaticFiles                # sert les images d'exemple et les graphiques
@@ -33,6 +35,9 @@ from torchvision import models, transforms                 # architectures CNN e
 DOSSIER = os.path.dirname(os.path.abspath(__file__))       # dossier de l'API
 ARTEFACTS = os.path.join(DOSSIER, "artefacts")             # skin_model.pth, classes.json, merck_prices.csv
 TICKER, HORIZON, N_LAGS = "MRK", 20, 60                    # action Merck, 20 jours, 60 jours d'historique
+MARGE = 3                                                  # jours ouvrés prévus en plus pour écarter les jours fériés
+QUANTILES = [0.05, 0.95]                                   # intervalle de prévision à 90 % (comme le notebook 2)
+EPOCHS = int(os.environ.get("PREVISION_EPOCHS", "60"))     # 100 dans le notebook ; 60 suffit et ménage le serveur gratuit
 
 app = FastAPI(title="API Deep Learning – M2 DS",
               description="Classification de maladies de peau (CNN) et prévision du cours de Merck (NeuralProphet)")
@@ -307,18 +312,44 @@ def charger_cours():
     return df, source
 
 
+class CalendrierNYSE(AbstractHolidayCalendar):
+    """Jours fériés de la bourse de New York (les mêmes que dans le notebook 2, étape 7-b)."""
+    rules = [
+        Holiday("Nouvel An", month=1, day=1, observance=sunday_to_monday),
+        USMartinLutherKingJr, USPresidentsDay, GoodFriday, USMemorialDay,
+        Holiday("Juneteenth", month=6, day=19, start_date="2022-01-01", observance=nearest_workday),
+        Holiday("Fête nationale", month=7, day=4, observance=nearest_workday),
+        USLaborDay, USThanksgivingDay,
+        Holiday("Noël", month=12, day=25, observance=nearest_workday),
+    ]
+
+
 def prevoir_20_jours(df):
-    """Entraîne NeuralProphet (mêmes réglages que le notebook 2) et renvoie les 20 jours ouvrés suivants."""
+    """Entraîne NeuralProphet (mêmes réglages que le notebook 2) et renvoie les 20 prochaines séances de bourse.
+
+    freq="B" ne connaît pas les jours fériés : on prévoit HORIZON + MARGE jours ouvrés,
+    on retire ceux où la bourse est fermée, puis on garde les 20 premières vraies séances.
+    Chaque séance est renvoyée avec son intervalle de prévision à 90 % : (date, prix, borne basse, borne haute).
+    """
     from neuralprophet import NeuralProphet, set_log_level, set_random_seed
     set_log_level("ERROR")
     set_random_seed(42)                                     # résultats reproductibles
-    m = NeuralProphet(n_lags=N_LAGS, n_forecasts=HORIZON, yearly_seasonality=True,
-                      weekly_seasonality=False, daily_seasonality=False,
-                      epochs=60, batch_size=64, learning_rate=0.01)   # learning_rate fixé (PyTorch récent)
+    m = NeuralProphet(n_lags=N_LAGS, n_forecasts=HORIZON + MARGE, quantiles=QUANTILES,
+                      yearly_seasonality=True, weekly_seasonality=False, daily_seasonality=False,
+                      epochs=EPOCHS, batch_size=64, learning_rate=0.01)   # learning_rate fixé (reproductibilité)
     m.fit(df, freq="B", progress=None)
-    prev = m.predict(m.make_future_dataframe(df, periods=HORIZON, n_historic_predictions=False))
+    prev = m.predict(m.make_future_dataframe(df, periods=HORIZON + MARGE, n_historic_predictions=False))
     fut = prev[prev["ds"] > df["ds"].max()].reset_index(drop=True)
-    return [(fut.loc[i, "ds"], float(fut.loc[i, f"yhat{i + 1}"])) for i in range(len(fut))]
+    feries = CalendrierNYSE().holidays(df["ds"].max(), df["ds"].max() + pd.Timedelta(days=60))
+    bas, haut = f"{QUANTILES[0] * 100:.1f}%", f"{QUANTILES[1] * 100:.1f}%"
+    resultat = []
+    for i in range(len(fut)):
+        k = i + 1                                           # la k-ième date future est prévue dans la colonne yhat{k}
+        if fut.loc[i, "ds"] in feries:
+            continue                                        # bourse fermée ce jour-là
+        resultat.append((fut.loc[i, "ds"], float(fut.loc[i, f"yhat{k}"]),
+                         float(fut.loc[i, f"yhat{k} {bas}"]), float(fut.loc[i, f"yhat{k} {haut}"])))
+    return resultat[:HORIZON]
 
 
 def erreurs(reels, prevus):
@@ -333,16 +364,22 @@ def erreurs(reels, prevus):
 def backtest(df):
     """On cache les 20 derniers jours connus, on les prévoit, puis on compare avec ce qui s'est vraiment passé."""
     apprentissage, verite = df.iloc[:-HORIZON].reset_index(drop=True), df.iloc[-HORIZON:].reset_index(drop=True)
-    prevus = [p for _, p in prevoir_20_jours(apprentissage)][:len(verite)]
+    sortie = prevoir_20_jours(apprentissage)[:len(verite)]   # la k-ième séance prévue = la k-ième vraie séance
+    prevus = [p for _, p, _, _ in sortie]
+    bas = [b for _, _, b, _ in sortie]
+    haut = [h for _, _, _, h in sortie]
     reels = verite["y"].tolist()[:len(prevus)]
     naif = [float(apprentissage["y"].iloc[-1])] * len(prevus)   # référence naïve : le dernier prix est répété
+    dedans = [bas[i] <= reels[i] <= haut[i] for i in range(len(prevus))]
     return {
         "debut": str(verite["ds"].iloc[0].date()),
         "fin": str(verite["ds"].iloc[len(prevus) - 1].date()),
-        "points": [{"date": str(verite.loc[i, "ds"].date()), "reel": round(reels[i], 2), "prevu": round(prevus[i], 2)}
+        "points": [{"date": str(verite.loc[i, "ds"].date()), "reel": round(reels[i], 2), "prevu": round(prevus[i], 2),
+                    "borne_basse": round(bas[i], 2), "borne_haute": round(haut[i], 2)}
                    for i in range(len(prevus))],
         "neuralprophet": erreurs(reels, prevus),            # erreurs du modèle
         "naif": erreurs(reels, naif),                       # erreurs de la référence naïve
+        "couverture_intervalle": round(100 * sum(dedans) / len(dedans), 1),   # % de vrais prix dans l'intervalle à 90 %
     }
 
 
@@ -363,11 +400,14 @@ def calculer_prevision():
                 "action": TICKER,
                 "source": source,
                 "horizon": HORIZON,
+                "niveau_intervalle": round((QUANTILES[1] - QUANTILES[0]) * 100),   # 90 (%)
                 "dernier_cours": round(float(df["y"].iloc[-1]), 2),
                 "derniere_date": str(df["ds"].max().date()),
                 "historique": [{"date": str(d.date()), "prix": round(float(p), 2)}
                                for d, p in zip(historique["ds"], historique["y"])],
-                "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2)} for i, (d, p) in enumerate(futur)],
+                "previsions": [{"jour": i + 1, "date": str(d.date()), "prix": round(p, 2),
+                                "borne_basse": round(b, 2), "borne_haute": round(h, 2)}
+                               for i, (d, p, b, h) in enumerate(futur)],
                 "backtest": controle,
             }
             _cache_prevision.update(jour=date.today(), resultat=resultat, erreur=None)
@@ -388,7 +428,7 @@ def prechauffer_prevision():
 
 @app.get("/prevision/merck")
 def prevision_merck():
-    """Historique de la dernière année, prévision des 20 prochains jours ouvrés et backtest sur les 20 derniers jours."""
+    """Historique de la dernière année, prévision des 20 prochaines séances (avec intervalle à 90 %) et backtest."""
     if _cache_prevision["jour"] == date.today():
         return _cache_prevision["resultat"]
     lancer_calcul_en_arriere_plan()                         # démarre le calcul s'il ne tourne pas déjà

@@ -1,5 +1,5 @@
 # Déploiement de l'API de Machine Learning (dossier ml-api/) sur Render.
-# Render > New > Blueprint > choisir ce dépôt (branche dev).
+# Render > New > Blueprint > choisir ce dépôt (branche main).
 # L'API Django reste déployée depuis le dépôt rest-sn-deep-learning.
 services:
   - type: web
@@ -7,7 +7,7 @@ services:
     runtime: python
     plan: free
     rootDir: ml-api
-    branch: dev
+    branch: main
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /

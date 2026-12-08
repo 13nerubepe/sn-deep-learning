@@ -81,6 +81,12 @@
                         <p class="!m-0 text-xs text-muted-color">
                             MAE : erreur moyenne en dollars · RMSE : pénalise davantage les grosses erreurs · MAPE : erreur moyenne en pourcentage du prix. Plus c'est bas, mieux c'est.
                         </p>
+                        @if (b.couverture_intervalle != null) {
+                            <p class="!m-0 text-sm">
+                                <span class="font-medium">{{ b.couverture_intervalle | number: '1.0-0' }} %</span> des vrais prix sont tombés dans l'intervalle de prévision à {{ p.niveau_intervalle ?? 90 }} %
+                                <span class="text-muted-color">(un intervalle bien réglé en contient environ {{ p.niveau_intervalle ?? 90 }} %).</span>
+                            </p>
+                        }
 
                         <div>
                             <div class="mb-2 flex flex-wrap items-center gap-4 text-sm">
@@ -114,6 +120,9 @@
                                 <th>Jour</th>
                                 <th>Date</th>
                                 <th class="text-right">Prix prévu</th>
+                                @if (avecIntervalle()) {
+                                    <th class="text-right">Intervalle à {{ p.niveau_intervalle ?? 90 }} %</th>
+                                }
                                 <th class="text-right">Écart avec le dernier cours</th>
                             </tr>
                         </ng-template>
@@ -122,6 +131,9 @@
                                 <td>J+{{ ligne.jour }}</td>
                                 <td>{{ jourSemaine(ligne.date) }} {{ ligne.date | date: 'dd/MM/yyyy' }}</td>
                                 <td class="text-right tabular-nums">{{ ligne.prix | number: '1.2-2' }} $</td>
+                                @if (avecIntervalle()) {
+                                    <td class="text-right tabular-nums text-muted-color">{{ ligne.borne_basse | number: '1.2-2' }} – {{ ligne.borne_haute | number: '1.2-2' }} $</td>
+                                }
                                 <td class="text-right tabular-nums"
                                     [class.text-green-600]="ligne.prix >= p.dernier_cours"
                                     [class.text-red-600]="ligne.prix < p.dernier_cours">
@@ -151,6 +163,9 @@
                             }
                         </div>
                         <span class="text-xs text-muted-color">au {{ p.previsions.at(-1)?.date | date: 'dd/MM/yyyy' }}</span>
+                        @if (intervalleFinal(); as i) {
+                            <span class="block text-xs text-muted-color">Intervalle à {{ p.niveau_intervalle ?? 90 }} % : {{ i.bas | number: '1.2-2' }} – {{ i.haut | number: '1.2-2' }} $</span>
+                        }
                     </div>
                     <div class="card !mb-0">
                         <span class="text-sm text-muted-color">Fourchette prévue sur 20 jours</span>
@@ -165,7 +180,10 @@
                 <div class="card !mb-0">
                     <div class="mb-3 flex flex-wrap items-center gap-4 text-sm">
                         <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" style="background:#2962ff"></span>Historique (1 an)</span>
-                        <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" style="border-color:#ef6c00"></span>Prévision {{ p.horizon }} jours ouvrés</span>
+                        <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" style="border-color:#ef6c00"></span>Prévision {{ p.horizon }} séances de bourse</span>
+                        @if (avecIntervalle()) {
+                            <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" style="border-color:#ef6c00"></span>Intervalle de prévision à {{ p.niveau_intervalle ?? 90 }} %</span>
+                        }
                     </div>
                     <div #graphique class="h-[24rem] w-full"></div>
                 </div>

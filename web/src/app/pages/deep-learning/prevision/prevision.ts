@@ -80,6 +80,13 @@ export class PrevisionComponent implements OnDestroy {
         return prix.length ? { min: Math.min(...prix), max: Math.max(...prix) } : null;
     });
 
+    // Intervalle de prévision à 90 % au dernier jour (fourni par l'API avec les quantiles 5 % et 95 %)
+    intervalleFinal = computed(() => {
+        const dernier = this.prevision()?.previsions.at(-1);
+        return dernier?.borne_basse != null && dernier?.borne_haute != null ? { bas: dernier.borne_basse, haut: dernier.borne_haute } : null;
+    });
+    avecIntervalle = computed(() => this.intervalleFinal() !== null);
+
     // Le modèle fait-il mieux que la référence naïve (dernier prix répété) ?
     gainSurNaif = computed(() => {
         const b = this.prevision()?.backtest;
@@ -103,8 +110,17 @@ export class PrevisionComponent implements OnDestroy {
         const p = this.prevision();
         if (!p) return;
         const lignes = [
-            'jour;date;prix_prevu_usd;ecart_dernier_cours_pct',
-            ...p.previsions.map((x) => [`J+${x.jour}`, x.date, x.prix.toFixed(2).replace('.', ','), ((x.prix / p.dernier_cours - 1) * 100).toFixed(2).replace('.', ',')].join(';'))
+            'jour;date;prix_prevu_usd;borne_basse_90_usd;borne_haute_90_usd;ecart_dernier_cours_pct',
+            ...p.previsions.map((x) =>
+                [
+                    `J+${x.jour}`,
+                    x.date,
+                    x.prix.toFixed(2).replace('.', ','),
+                    x.borne_basse?.toFixed(2).replace('.', ',') ?? '',
+                    x.borne_haute?.toFixed(2).replace('.', ',') ?? '',
+                    ((x.prix / p.dernier_cours - 1) * 100).toFixed(2).replace('.', ',')
+                ].join(';')
+            )
         ];
         const blob = new Blob(['\ufeff' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' });   // \ufeff : accents lisibles dans Excel
         const lien = document.createElement('a');
@@ -178,6 +194,24 @@ export class PrevisionComponent implements OnDestroy {
             ...(dernier ? [{ time: dernier.date, value: dernier.prix }] : []),   // relie la prévision au dernier prix connu
             ...p.previsions.map((x) => ({ time: x.date, value: x.prix }))
         ]);
+
+        // Intervalle de prévision à 90 % : deux lignes fines en pointillés autour de la prévision
+        if (this.avecIntervalle()) {
+            for (const [cle, titre] of [['borne_basse', 'Borne basse 90 %'], ['borne_haute', 'Borne haute 90 %']] as const) {
+                const borne = this.chart.addSeries(LineSeries, {
+                    color: 'rgba(239, 108, 0, 0.45)',
+                    lineWidth: 1,
+                    lineStyle: LineStyle.Dotted,
+                    title: titre,
+                    lastValueVisible: false,
+                    priceLineVisible: false
+                });
+                borne.setData([
+                    ...(dernier ? [{ time: dernier.date, value: dernier.prix }] : []),
+                    ...p.previsions.map((x) => ({ time: x.date, value: x[cle] ?? x.prix }))
+                ]);
+            }
+        }
         this.chart.timeScale().fitContent();
 
         // Suit le passage clair / sombre de l'application
