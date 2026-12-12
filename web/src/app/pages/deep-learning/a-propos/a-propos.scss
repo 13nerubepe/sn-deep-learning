@@ -1,138 +1,341 @@
-// Page d'accueil DermaPharm AI : un titre, une image, deux boutons
+// Page d'accueil DermaPharm AI, présentée comme un site produit
 :host {
     --dp-peau: var(--p-primary-500);
+    --dp-peau-fonce: var(--p-primary-700);
     --dp-bourse: #0f766e;
-    display: block;
+    --dp-encre: #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 6rem;
+    padding-top: 1rem;
 }
 :host-context(.app-dark) {
     --dp-bourse: #2dd4bf;
+    --dp-peau-fonce: var(--p-primary-300);
+}
+
+h1, h2, h3 { margin: 0; color: var(--text-color); }
+p { margin: 0; }
+
+// ---------- Boutons ----------
+.dp-bouton-plein, .dp-bouton-contour {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.95rem 1.5rem;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    transition: background-color 150ms, color 150ms, border-color 150ms;
+    &:focus-visible { outline: 3px solid var(--dp-peau); outline-offset: 3px; }
+}
+.dp-bouton-plein {
+    background: var(--dp-encre);
+    color: #fff;
+    &:hover { background: var(--dp-peau); }
+}
+:host-context(.app-dark) .dp-bouton-plein { background: #fff; color: var(--dp-encre); &:hover { background: var(--dp-peau); color: #fff; } }
+.dp-bouton-contour {
+    border: 1px solid var(--surface-border);
+    color: var(--text-color);
+    &:hover { border-color: var(--text-color); }
+}
+
+// ---------- Héros ----------
+.dp-heros {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4rem;
+    min-height: calc(100vh - 12rem);
 }
 
 .dp-titre {
-    font-family: 'Bricolage Grotesque', var(--font-family), sans-serif;
-    letter-spacing: -0.02em;
-}
-
-.dp-accueil {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 3rem;
-    min-height: calc(100vh - 12rem);
-    padding: 3.5rem;
-    border-radius: 1.5rem;
-    background: var(--surface-card);
-    border: 1px solid var(--surface-border);
-}
-
-h1 {
-    margin: 0;
-    font-size: clamp(1.9rem, 1.1rem + 2.1vw, 3rem);
-    line-height: 1.07;
+    font-size: clamp(2.3rem, 1.2rem + 3.4vw, 4.4rem);
+    line-height: 1.02;
     font-weight: 700;
-    color: var(--text-color);
+    letter-spacing: -0.035em;
 }
-.dp-ligne {
-    display: block;
-}
-.dp-ligne + .dp-ligne {
-    margin-top: 0.35rem;
-}
+.dp-ligne { display: block; }
+.dp-ligne + .dp-ligne { margin-top: 0.6rem; color: color-mix(in srgb, var(--text-color) 55%, transparent); }
 .dp-marque {
     display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
+    width: 0.42em;
+    height: 0.42em;
     margin-right: 0.3em;
     border-radius: 50%;
-    vertical-align: 0.1em;
+    vertical-align: 0.12em;
 }
 .dp-marque-peau { background: var(--dp-peau); }
 .dp-marque-bourse { background: var(--dp-bourse); }
 
 .dp-intro {
-    max-width: 32rem;
-    margin: 1.5rem 0 0;
-    font-size: 1.1rem;
-    line-height: 1.6;
+    max-width: 34rem;
+    margin-top: 1.75rem;
+    font-size: 1.15rem;
+    line-height: 1.65;
     color: var(--text-color-secondary);
 }
+.dp-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2.25rem; }
+.dp-preuve { margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-color-secondary); }
 
-// ---------- Les deux boutons ----------
-.dp-boutons {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    max-width: 36rem;
-    margin-top: 2.25rem;
+.dp-heros-visuel {
+    position: relative;
+    width: min(100%, 27rem);
+    margin: 0 auto;
+    figcaption { margin-top: 1rem; text-align: center; font-size: 0.8rem; color: var(--text-color-secondary); }
 }
-.dp-bouton {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    padding: 1.1rem 1.2rem;
-    border-radius: 1rem;
-    border: 2px solid var(--dp-couleur);
-    color: var(--text-color);
-    text-decoration: none;
-    transition: background-color 0.2s, color 0.2s;
-}
-.dp-bouton > .pi:first-child {
-    display: grid;
-    place-items: center;
-    width: 2.6rem;
-    height: 2.6rem;
-    flex-shrink: 0;
-    border-radius: 0.75rem;
-    font-size: 1.15rem;
-    color: #fff;
-    background: var(--dp-couleur);
-}
-.dp-bouton span {
+.dp-carte-flottante {
+    position: absolute;
+    left: -2.5rem;
+    bottom: 3.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
-    min-width: 0;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1rem;
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.35);
+    strong { font-family: var(--dp-titre); font-size: 1.15rem; }
 }
-.dp-bouton strong {
-    font-size: 1.05rem;
+.dp-carte-libelle, .dp-carte-detail, .dp-mini { font-size: 0.75rem; color: var(--text-color-secondary); }
+
+// ---------- Modules ----------
+.dp-module {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 4rem;
 }
-.dp-bouton small {
+.dp-module-inverse .dp-module-texte { order: 2; }
+
+.dp-module-texte {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    h2 { font-size: clamp(1.7rem, 1.1rem + 1.6vw, 2.5rem); line-height: 1.1; font-weight: 650; }
+    > p { font-size: 1.05rem; line-height: 1.7; color: var(--text-color-secondary); }
+}
+.dp-module-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: fit-content;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
     font-size: 0.85rem;
-    color: var(--text-color-secondary);
+    font-weight: 600;
 }
-.dp-bouton .dp-fleche {
-    margin-left: auto;
-    color: var(--dp-couleur);
-}
-.dp-bouton:hover {
-    background: color-mix(in srgb, var(--dp-couleur) 10%, transparent);
-}
-.dp-bouton:focus-visible {
-    outline: 3px solid var(--dp-couleur);
-    outline-offset: 3px;
-}
-.dp-peau { --dp-couleur: var(--dp-peau); }
-.dp-bourse { --dp-couleur: var(--dp-bourse); }
+.dp-tag-peau { color: var(--dp-peau-fonce); background: color-mix(in srgb, var(--dp-peau) 12%, transparent); }
+.dp-tag-bourse { color: var(--dp-bourse); background: color-mix(in srgb, var(--dp-bourse) 12%, transparent); }
 
-
-// ---------- Image ----------
-.dp-image {
-    width: min(100%, 23rem);
-    margin: 0 auto;
+.dp-liste {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li { display: flex; gap: 0.75rem; align-items: baseline; line-height: 1.5; }
+    i { color: var(--dp-peau); }
 }
-.dp-image figcaption {
-    margin-top: 0.9rem;
-    text-align: center;
+
+.dp-lien-fleche {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: fit-content;
+    font-weight: 600;
+    color: var(--dp-peau-fonce);
+    i { transition: transform 150ms; }
+    &:hover i { transform: translateX(4px); }
+}
+.dp-lien-bourse { color: var(--dp-bourse); }
+
+.dp-chiffres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2.25rem;
+    margin: 0.25rem 0;
+    dt { font-size: 0.8rem; color: var(--text-color-secondary); }
+    dd { margin: 0.2rem 0 0; font-family: var(--dp-titre); font-size: 1.6rem; font-weight: 650; }
+}
+.dp-hausse { color: #15803d; }
+.dp-baisse { color: #dc2626; }
+
+// ---------- Écran d'aperçu ----------
+.dp-ecran {
+    border-radius: 1.5rem;
+    border: 1px solid var(--surface-border);
+    background: var(--surface-card);
+    box-shadow: 0 30px 60px -30px rgba(15, 23, 42, 0.35);
+    overflow: hidden;
+}
+.dp-ecran-barre {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--surface-border);
+    background: var(--surface-ground);
+    span { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--surface-border); }
+}
+.dp-ecran-corps { display: flex; flex-direction: column; gap: 1rem; padding: 1.75rem; }
+
+.dp-apercu-diag {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, #16a34a 8%, transparent);
+    border: 1px solid color-mix(in srgb, #16a34a 30%, transparent);
+    > div { display: flex; flex-direction: column; gap: 0.2rem; }
+}
+.dp-apercu-nom { font-family: var(--dp-titre); font-size: 1.6rem; }
+.dp-jauge {
+    width: 6.5rem;
+    flex-shrink: 0;
+    transform: rotate(-90deg);
+    circle { fill: none; stroke-width: 11; }
+    text { transform: rotate(90deg); transform-origin: 60px 60px; font-family: var(--dp-titre); font-size: 24px; font-weight: 650; fill: var(--text-color); }
+}
+.dp-jauge-fond { stroke: var(--surface-border); }
+.dp-jauge-valeur { stroke: #16a34a; stroke-linecap: round; }
+.dp-pastille-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: fit-content;
+    margin-top: 0.2rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: #16a34a;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.dp-apercu-barre {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    .dp-piste { grid-column: 1 / -1; height: 0.5rem; border-radius: 999px; background: var(--surface-border); overflow: hidden; }
+    .dp-piste div { height: 100%; border-radius: 999px; background: var(--dp-peau); }
+}
+.dp-exemple { text-align: right; }
+
+.dp-courbe-legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
     font-size: 0.8rem;
     color: var(--text-color-secondary);
+    span { display: inline-flex; align-items: center; gap: 0.4rem; }
 }
+.dp-trait { display: inline-block; width: 1.25rem; height: 0; border-top: 2.5px solid; }
+.dp-trait-hist { border-color: var(--text-color); }
+.dp-trait-prev { border-color: var(--dp-bourse); border-top-style: dashed; }
+.dp-trait-bande { height: 0.6rem; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--dp-bourse) 22%, transparent); }
+.dp-courbe { width: 100%; height: auto; overflow: visible; }
+.dp-bande { fill: color-mix(in srgb, var(--dp-bourse) 16%, transparent); }
+.dp-ligne-hist { fill: none; stroke: var(--text-color); stroke-width: 2; stroke-linejoin: round; }
+.dp-ligne-prev { fill: none; stroke: var(--dp-bourse); stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linejoin: round; }
+.dp-aujourdhui { stroke: var(--surface-border); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.dp-courbe-vide { padding: 4rem 0; text-align: center; color: var(--text-color-secondary); }
+
+// ---------- Blocs ----------
+.dp-bloc { display: flex; flex-direction: column; gap: 2.5rem; }
+.dp-bloc-titre { font-size: clamp(1.7rem, 1.1rem + 1.6vw, 2.5rem); line-height: 1.1; font-weight: 650; max-width: 40rem; }
+
+.dp-etapes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: etape;
+    li {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        padding-top: 1.5rem;
+        border-top: 2px solid var(--surface-border);
+    }
+    li:first-child { border-top-color: var(--dp-peau); }
+    h3 { font-size: 1.2rem; font-weight: 600; }
+    p { line-height: 1.65; color: var(--text-color-secondary); }
+}
+.dp-etape-num { font-family: var(--dp-titre); font-size: 0.95rem; font-weight: 700; color: var(--dp-peau-fonce); }
+
+.dp-methode {
+    padding: 3.5rem;
+    border-radius: 2rem;
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+}
+.dp-methode-entete { display: flex; flex-direction: column; gap: 0.9rem; p { max-width: 36rem; color: var(--text-color-secondary); line-height: 1.6; } }
+.dp-engagements {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2rem;
+    article { display: flex; flex-direction: column; gap: 0.6rem; }
+    h3 { font-size: 1.05rem; font-weight: 600; }
+    p { font-size: 0.95rem; line-height: 1.6; color: var(--text-color-secondary); }
+}
+// Le motif du site : l'anneau gradué du dermatoscope
+.dp-anneau {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    border: 2px solid var(--text-color);
+    outline: 1px dashed var(--surface-border);
+    outline-offset: 4px;
+    margin: 4px;
+    i { font-size: 1.1rem; }
+}
+.dp-notebooks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--surface-border);
+    a { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--text-color); &:hover { color: var(--dp-peau); } }
+}
+
+// ---------- Appel final ----------
+.dp-final {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 3rem 3.5rem;
+    border-radius: 2rem;
+    background: var(--dp-encre);
+    color: #fff;
+    h2 { color: #fff; font-size: clamp(1.6rem, 1.1rem + 1.4vw, 2.3rem); font-weight: 650; }
+    p { margin-top: 0.6rem; color: rgba(255, 255, 255, 0.7); max-width: 34rem; line-height: 1.6; }
+}
+:host-context(.app-dark) .dp-final { background: var(--surface-card); border: 1px solid var(--surface-border); }
+.dp-bouton-clair { background: #fff; color: var(--dp-encre); flex-shrink: 0; &:hover { background: var(--dp-peau); color: #fff; } }
 
 // ---------- Petits écrans ----------
 @media (max-width: 1100px) {
-    .dp-accueil { grid-template-columns: 1fr; min-height: 0; padding: 2.25rem; }
-    .dp-image { width: min(100%, 17rem); grid-row: 1; }
+    :host { gap: 4rem; }
+    .dp-heros, .dp-module { grid-template-columns: 1fr; gap: 2.5rem; min-height: 0; }
+    .dp-heros-visuel { width: min(100%, 19rem); grid-row: 1; }
+    .dp-carte-flottante { left: auto; right: -1rem; bottom: 2.5rem; }
+    .dp-module-inverse .dp-module-texte { order: 0; }
+    .dp-engagements { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-    .dp-accueil { padding: 1.5rem; gap: 2rem; border-radius: 1rem; }
-    .dp-boutons { grid-template-columns: 1fr; }
+    .dp-etapes, .dp-engagements { grid-template-columns: 1fr; }
+    .dp-methode { padding: 2rem 1.5rem; border-radius: 1.5rem; }
+    .dp-final { flex-direction: column; align-items: flex-start; padding: 2rem 1.5rem; border-radius: 1.5rem; }
+    .dp-carte-flottante { position: static; margin-top: 1rem; }
+    .dp-ecran-corps { padding: 1.25rem; }
 }

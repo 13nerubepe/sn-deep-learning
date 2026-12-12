@@ -5,7 +5,6 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { ProgressBar } from 'primeng/progressbar';
 import { Skeleton } from 'primeng/skeleton';
-import { Tag } from 'primeng/tag';
 import { SelectButton } from 'primeng/selectbutton';
 import { Dialog } from 'primeng/dialog';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +22,7 @@ import { DeepLearningService } from '@/app/pages/service/service/deep-learning-s
 @Component({
     selector: 'app-classification',
     standalone: true,
-    imports: [NavigationPages, DecimalPipe, PercentPipe, DatePipe, FormsModule, ButtonDirective, Message, ProgressBar, Skeleton, Tag, SelectButton, Dialog],
+    imports: [NavigationPages, DecimalPipe, PercentPipe, DatePipe, FormsModule, ButtonDirective, Message, ProgressBar, Skeleton, SelectButton, Dialog],
     templateUrl: './classification.html'
 })
 export class ClassificationComponent implements OnInit, OnDestroy {

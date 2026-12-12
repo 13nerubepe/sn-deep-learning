@@ -26,7 +26,7 @@ export class LayoutService {
         primary: 'orange',
         surface: 'slate',
         darkTheme: false ,
-        menuMode: 'static'
+        menuMode: 'overlay'                     // navigation en haut (site) : le menu latéral ne s'ouvre que sur mobile
     });
 
     layoutState = signal<LayoutState>({

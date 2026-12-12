@@ -1,37 +1,30 @@
 <div class="flex flex-col gap-6">
 
-    <!-- En-tête -->
-    <div class="card !mb-0 flex flex-col gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <i class="pi pi-chart-line text-lg"></i>
+    <!-- En-tête : le module et les informations de la dernière prévision -->
+    <div class="card !mb-0 overflow-hidden !p-0">
+        <div class="flex flex-col gap-5 p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex items-start gap-4">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm dark:bg-teal-400 dark:text-surface-900">
+                    <i class="pi pi-chart-line text-xl"></i>
                 </div>
-                <div>
-                    <h1 class="!m-0 !text-xl !font-semibold">Prévision du cours de Merck (MRK) sur 20 séances</h1>
-                    <span class="text-sm text-muted-color">Module 2 · NeuralProphet : 60 séances observées → 20 séances prévues, avec un intervalle de confiance</span>
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs font-semibold text-teal-700 dark:text-teal-400">Module 2 · Notebook 2</span>
+                    <h1 class="!m-0 !text-2xl !font-semibold">Prévision du cours de Merck (MRK)</h1>
+                    <span class="max-w-xl text-sm text-muted-color">NeuralProphet lit les 60 dernières séances et prévoit les 20 suivantes, avec un intervalle de prévision.</span>
                 </div>
             </div>
             <button pButton type="button" [icon]="actualisation() ? 'pi pi-spin pi-refresh' : 'pi pi-refresh'" label="Actualiser"
-                    severity="secondary" [outlined]="true" [disabled]="actualisation()" (click)="charger()"></button>
+                    severity="secondary" [outlined]="true" [rounded]="true" [disabled]="actualisation()" (click)="charger()"></button>
         </div>
 
         @if (prevision(); as p) {
-            <div class="flex flex-wrap gap-2 text-xs">
-                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
-                    <i class="pi pi-calendar text-[11px]"></i>Dernière clôture : {{ p.derniere_date | date: 'dd/MM/yyyy' }}
-                </span>
-                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
-                    <i class="pi pi-database text-[11px]"></i>Source : {{ p.source }}
-                </span>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-surface-200 bg-surface-50 px-6 py-3 text-sm text-muted-color dark:border-surface-700 dark:bg-surface-950">
+                <span class="flex items-center gap-2"><i class="pi pi-calendar"></i>Dernière clôture : <span class="font-medium text-color">{{ p.derniere_date | date: 'dd/MM/yyyy' }}</span></span>
+                <span class="flex items-center gap-2"><i class="pi pi-database"></i>Source : <span class="font-medium text-color">{{ p.source }}</span></span>
                 @if (p.calcule_le) {
-                    <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
-                        <i class="pi pi-clock text-[11px]"></i>Modèle entraîné le {{ p.calcule_le | date: 'dd/MM/yyyy à HH:mm' }}
-                    </span>
+                    <span class="flex items-center gap-2"><i class="pi pi-clock"></i>Modèle entraîné le <span class="font-medium text-color">{{ p.calcule_le | date: 'dd/MM/yyyy à HH:mm' }}</span></span>
                 }
-                <span class="flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 dark:bg-surface-800">
-                    <i class="pi pi-shield text-[11px]"></i>Intervalle de prévision à {{ niveau() }} %
-                </span>
+                <span class="flex items-center gap-2"><i class="pi pi-shield"></i>Intervalle à <span class="font-medium text-color">{{ niveau() }} %</span></span>
             </div>
         }
     </div>

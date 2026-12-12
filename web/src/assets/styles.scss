@@ -30,3 +30,208 @@ body {
     color: var(--text-color);
     background: var(--surface-ground);
 }
+
+/* =========================================================
+   SITE PREMIUM : polices, coque (barre du haut, contenu, pied)
+   Polices intégrées au site (aucune dépendance à Google Fonts)
+   ========================================================= */
+
+@font-face {
+    font-family: 'Bricolage Grotesque';
+    src: url('/polices/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist';
+    src: url('/polices/geist-latin-wght-normal.woff2') format('woff2-variations');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --dp-titre: 'Bricolage Grotesque', 'Geist', system-ui, sans-serif;
+    --dp-texte: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --dp-largeur: 76rem;                       /* largeur maximale du contenu */
+    --dp-encre: #0f172a;
+    --p-font-family: var(--dp-texte);
+}
+
+html body {
+    font-family: var(--dp-texte);
+    font-feature-settings: 'ss01', 'cv11';
+    letter-spacing: -0.005em;
+}
+
+h1, h2, h3, .dp-display {
+    font-family: var(--dp-titre);
+    letter-spacing: -0.02em;
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* ---------- Barre du haut ---------- */
+.layout-topbar.dp-barre {
+    padding: 0;
+    height: 4.25rem;
+    background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+    border-bottom: 1px solid var(--surface-border);
+}
+
+.dp-barre-interieur {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: var(--dp-largeur);
+    margin: 0 auto;
+    padding: 0 1.5rem;
+    height: 100%;
+}
+
+.dp-barre .dp-logo {
+    font-family: var(--dp-titre);
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    svg { width: 2.4rem; }
+}
+
+.dp-burger { display: none !important; }
+
+.dp-nav {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: 1rem;
+
+    a {
+        position: relative;
+        padding: 0.5rem 0.85rem;
+        border-radius: 999px;
+        color: var(--text-color-secondary);
+        font-weight: 500;
+        transition: color 150ms, background-color 150ms;
+
+        &:hover { color: var(--text-color); background: var(--surface-hover); }
+        &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+        &.dp-actif { color: var(--text-color); background: color-mix(in srgb, var(--primary-color) 12%, transparent); }
+    }
+}
+
+.dp-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.dp-essai {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: 999px;
+    background: var(--dp-encre);
+    color: #fff;
+    font-weight: 600;
+    transition: transform 150ms, background-color 150ms;
+
+    &:hover { background: var(--primary-color); }
+    &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+}
+
+.app-dark .dp-essai { background: #fff; color: var(--dp-encre); &:hover { background: var(--primary-color); color: #fff; } }
+
+.dp-compte {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 999px;
+    &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+}
+
+.dp-avatar {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    color: var(--primary-color);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+/* ---------- Contenu : centré, largeur maximale ---------- */
+.layout-wrapper.layout-overlay .layout-main-container {
+    padding: 6.25rem 1.5rem 0 1.5rem;
+}
+
+.layout-main {
+    width: 100%;
+    max-width: var(--dp-largeur);
+    margin: 0 auto;
+}
+
+.layout-main .card {
+    border: 1px solid var(--surface-border);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    border-radius: 1.25rem;
+}
+
+/* ---------- Pied de page ---------- */
+.layout-footer.dp-pied {
+    display: block;
+    border-top: 1px solid var(--surface-border);
+    margin: 3rem -1.5rem 0;
+    padding: 3rem 1.5rem 1.5rem;
+    background: var(--surface-card);
+}
+
+.dp-pied-grille {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 2.5rem;
+    max-width: var(--dp-largeur);
+    margin: 0 auto;
+
+    nav { display: flex; flex-direction: column; gap: 0.6rem; }
+    nav a { color: var(--text-color-secondary); &:hover { color: var(--primary-color); } }
+}
+
+.dp-pied-logo { font-family: var(--dp-titre); font-size: 1.35rem; font-weight: 600; }
+.dp-pied-marque p { margin: 0.75rem 0 0; max-width: 28rem; color: var(--text-color-secondary); line-height: 1.6; }
+.dp-pied-titre { font-weight: 600; margin-bottom: 0.25rem; }
+
+.dp-pied-bas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    max-width: var(--dp-largeur);
+    margin: 2.5rem auto 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--surface-border);
+    font-size: 0.85rem;
+    color: var(--text-color-secondary);
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 991px) {
+    .dp-nav, .dp-essai span { display: none; }
+    .dp-burger { display: inline-flex !important; }
+    .dp-barre-interieur { gap: 0.5rem; padding: 0 1rem; }
+    .dp-essai { padding: 0.6rem; }
+    .layout-wrapper.layout-overlay .layout-main-container { padding: 5.75rem 1rem 0 1rem; }
+    .layout-footer.dp-pied { margin: 2rem -1rem 0; padding: 2rem 1rem 1.25rem; }
+    .dp-pied-grille { grid-template-columns: 1fr 1fr; .dp-pied-marque { grid-column: 1 / -1; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}

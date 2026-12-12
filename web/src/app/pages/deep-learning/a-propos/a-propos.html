@@ -1,37 +1,179 @@
-<section class="dp-accueil" aria-labelledby="dp-titre">
-    <div class="dp-texte">
+<!-- ===================== Héros ===================== -->
+<section class="dp-heros" aria-labelledby="dp-titre">
+    <div class="dp-heros-texte">
         <h1 id="dp-titre" class="dp-titre">
             <span class="dp-ligne"><span class="dp-marque dp-marque-peau" aria-hidden="true"></span>Une photo de peau, un diagnostic proposé.</span>
             <span class="dp-ligne"><span class="dp-marque dp-marque-bourse" aria-hidden="true"></span>Le cours de Merck, prévu sur 20 jours.</span>
         </h1>
         <p class="dp-intro">
-            DermaPharm AI réunit deux modèles de deep learning. Chaque modèle a été construit dans un notebook :
-            choisissez celui que vous voulez découvrir.
+            DermaPharm AI réunit deux modèles de deep learning entraînés avec rigueur : un réseau convolutif qui reconnaît des
+            maladies de peau et montre où il regarde, et un modèle de série temporelle qui prévoit le cours de l'action Merck
+            avec sa marge d'incertitude.
         </p>
-
-        <div class="dp-boutons">
-            <a class="dp-bouton dp-peau" [routerLink]="['/', routes.Notebook_PATH, 1]">
-                <i class="pi pi-image" aria-hidden="true"></i>
-                <span>
-                    <strong>Notebook 1</strong>
-                    <small>Reconnaître 3 maladies de peau</small>
-                </span>
-                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+        <div class="dp-cta">
+            <a class="dp-bouton-plein" [routerLink]="['/', routes.Classification_PATH, 'prediction']">
+                <i class="pi pi-camera" aria-hidden="true"></i> Tester une photo
             </a>
-            <a class="dp-bouton dp-bourse" [routerLink]="['/', routes.Notebook_PATH, 2]">
-                <i class="pi pi-chart-line" aria-hidden="true"></i>
-                <span>
-                    <strong>Notebook 2</strong>
-                    <small>Prévoir le cours de Merck</small>
-                </span>
-                <i class="pi pi-arrow-right dp-fleche" aria-hidden="true"></i>
+            <a class="dp-bouton-contour" [routerLink]="['/', routes.Prevision_PATH, 'prevision']">
+                Voir la prévision Merck
             </a>
         </div>
-
+        <p class="dp-preuve">
+            9 réseaux comparés, validation croisée à 5 plis, test utilisé une seule fois
+            @if (prevision(); as p) {
+                — prévision Merck recalculée le {{ p.derniere_date.split('-').reverse().join('/') }}
+            }
+        </p>
     </div>
 
-    <figure class="dp-image">
+    <figure class="dp-heros-visuel">
         <app-loupe-gradcam />
+        @if (info(); as i) {
+            <div class="dp-carte-flottante">
+                <span class="dp-carte-libelle">Modèle en service</span>
+                <strong>{{ nomModele(i.architecture) }}</strong>
+                @if (i.score_test !== null && i.score_test !== undefined) {
+                    <span class="dp-carte-detail">accuracy équilibrée sur le test : {{ i.score_test | percent: '1.0-0' }}</span>
+                }
+            </div>
+        }
         <figcaption>Grad-CAM : les zones foncées sont celles que le réseau regarde pour décider.</figcaption>
     </figure>
+</section>
+
+<!-- ===================== Module 1 ===================== -->
+<section class="dp-module" aria-labelledby="dp-module-1">
+    <div class="dp-module-texte">
+        <span class="dp-module-tag dp-tag-peau"><i class="pi pi-image" aria-hidden="true"></i> Module 1 · Dermatologie</span>
+        <h2 id="dp-module-1">Reconnaître une maladie de peau, et savoir quand douter</h2>
+        <p>
+            Le réseau a été choisi parmi neuf architectures selon une règle inspirée du challenge ISIC : rater le moins de malades,
+            puis donner le moins de fausses alertes. Il propose
+            {{ info()?.noms_courts?.join(', ') ?? 'Tinea, Vascular Tumors et Warts' }}.
+        </p>
+        <ul class="dp-liste">
+            <li><i class="pi pi-chart-bar" aria-hidden="true"></i> La probabilité de chaque maladie, et les deux propositions les plus probables</li>
+            <li><i class="pi pi-eye" aria-hidden="true"></i> Une carte Grad-CAM des zones qui ont pesé dans la décision</li>
+            <li><i class="pi pi-shield" aria-hidden="true"></i> Une alerte « à vérifier par un médecin » quand la confiance est sous le seuil</li>
+        </ul>
+        <a class="dp-lien-fleche" [routerLink]="['/', routes.Classification_PATH, 'prediction']">Essayer avec une photo <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+
+    <!-- Aperçu de l'écran de résultat (illustration) -->
+    <div class="dp-ecran" aria-hidden="true">
+        <div class="dp-ecran-barre"><span></span><span></span><span></span></div>
+        <div class="dp-ecran-corps">
+            <div class="dp-apercu-diag">
+                <svg viewBox="0 0 120 120" class="dp-jauge">
+                    <circle cx="60" cy="60" r="48" class="dp-jauge-fond" />
+                    <circle cx="60" cy="60" r="48" class="dp-jauge-valeur" stroke-dasharray="246 302" />
+                    <text x="60" y="60" text-anchor="middle" dominant-baseline="central">81 %</text>
+                </svg>
+                <div>
+                    <span class="dp-mini">Maladie la plus probable</span>
+                    <strong class="dp-apercu-nom">Warts</strong>
+                    <span class="dp-pastille-ok"><i class="pi pi-check"></i> Confiance suffisante</span>
+                </div>
+            </div>
+            @for (b of [{ n: 'Warts', v: 81 }, { n: 'Tinea', v: 13 }, { n: 'Vascular Tumors', v: 6 }]; track b.n) {
+                <div class="dp-apercu-barre">
+                    <span>{{ b.n }}</span><span class="tabular-nums">{{ b.v }} %</span>
+                    <div class="dp-piste"><div [style.width.%]="b.v"></div></div>
+                </div>
+            }
+            <span class="dp-mini dp-exemple">Exemple d'écran de résultat</span>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== Module 2 ===================== -->
+<section class="dp-module dp-module-inverse" aria-labelledby="dp-module-2">
+    <div class="dp-module-texte">
+        <span class="dp-module-tag dp-tag-bourse"><i class="pi pi-chart-line" aria-hidden="true"></i> Module 2 · Pharma &amp; marchés</span>
+        <h2 id="dp-module-2">Prévoir le cours de Merck, avec sa marge d'erreur</h2>
+        <p>
+            NeuralProphet lit les 60 dernières séances et prévoit les 20 suivantes. La prévision est recalculée chaque soir de bourse
+            et toujours affichée avec un intervalle à 90 %, parce qu'une prévision sans incertitude n'en est pas une.
+        </p>
+        @if (prevision(); as p) {
+            <dl class="dp-chiffres">
+                <div><dt>Dernier cours</dt><dd class="tabular-nums">{{ p.dernier_cours | number: '1.2-2' }} $</dd></div>
+                @if (derniere(); as d) {
+                    <div><dt>Prévu à J+{{ p.horizon }}</dt><dd class="tabular-nums">{{ d.prix | number: '1.2-2' }} $</dd></div>
+                }
+                @if (variation() !== null) {
+                    <div><dt>Variation prévue</dt><dd class="tabular-nums" [class.dp-baisse]="variation()! < 0" [class.dp-hausse]="variation()! >= 0">{{ variation()! >= 0 ? '+' : '' }}{{ variation()! * 100 | number: '1.1-1' }} %</dd></div>
+                }
+            </dl>
+        }
+        <a class="dp-lien-fleche dp-lien-bourse" [routerLink]="['/', routes.Prevision_PATH, 'prevision']">Ouvrir la prévision <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+
+    <div class="dp-ecran">
+        <div class="dp-ecran-barre"><span></span><span></span><span></span></div>
+        <div class="dp-ecran-corps">
+            @if (prevision(); as p) {
+                <div class="dp-courbe-legende">
+                    <span><i class="dp-trait dp-trait-hist"></i> 6 derniers mois</span>
+                    <span><i class="dp-trait dp-trait-prev"></i> 20 séances prévues</span>
+                    <span><i class="dp-trait dp-trait-bande"></i> intervalle à 90 %</span>
+                </div>
+                <svg [attr.viewBox]="'0 0 ' + largeur + ' ' + hauteur" class="dp-courbe" role="img" aria-label="Cours de Merck sur 6 mois et prévision des 20 prochaines séances">
+                    <path [attr.d]="traceIntervalle()" class="dp-bande" />
+                    <line [attr.x1]="xAujourdhui()" [attr.x2]="xAujourdhui()" y1="0" [attr.y2]="hauteur" class="dp-aujourdhui" />
+                    <path [attr.d]="traceHistorique()" class="dp-ligne-hist" />
+                    <path [attr.d]="tracePrevision()" class="dp-ligne-prev" />
+                </svg>
+                <span class="dp-mini">Données réelles · Yahoo Finance · clôture du {{ p.derniere_date.split('-').reverse().join('/') }}</span>
+            } @else {
+                <div class="dp-courbe-vide">La prévision publiée se charge…</div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ===================== Fonctionnement ===================== -->
+<section class="dp-bloc" aria-labelledby="dp-fonctionnement">
+    <h2 id="dp-fonctionnement" class="dp-bloc-titre">Une prédiction, du dépôt de la photo à la réponse</h2>
+    <ol class="dp-etapes">
+        @for (e of etapes; track e.titre; let k = $index) {
+            <li>
+                <span class="dp-etape-num">{{ k + 1 }}</span>
+                <h3>{{ e.titre }}</h3>
+                <p>{{ e.texte }}</p>
+            </li>
+        }
+    </ol>
+</section>
+
+<!-- ===================== Méthode ===================== -->
+<section class="dp-bloc dp-methode" aria-labelledby="dp-methode">
+    <div class="dp-methode-entete">
+        <h2 id="dp-methode" class="dp-bloc-titre">Une méthode de data scientist, pas une démo</h2>
+        <p>Chaque chiffre affiché vient d'un notebook reproductible. Voici les règles que nous nous sommes imposées.</p>
+    </div>
+    <div class="dp-engagements">
+        @for (m of methode; track m.titre) {
+            <article>
+                <span class="dp-anneau"><i [class]="m.icone" aria-hidden="true"></i></span>
+                <h3>{{ m.titre }}</h3>
+                <p>{{ m.texte }}</p>
+            </article>
+        }
+    </div>
+    <div class="dp-notebooks">
+        <a [routerLink]="['/', routes.Notebook_PATH, 1]">Lire le notebook 1 · CNN <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+        <a [routerLink]="['/', routes.Notebook_PATH, 2]">Lire le notebook 2 · NeuralProphet <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+</section>
+
+<!-- ===================== Appel à l'action ===================== -->
+<section class="dp-final" aria-labelledby="dp-final-titre">
+    <div>
+        <h2 id="dp-final-titre">Une photo suffit pour commencer.</h2>
+        <p>Choisissez une image, ou essayez l'un des exemples du jeu de test : la réponse arrive en quelques secondes.</p>
+    </div>
+    <a class="dp-bouton-plein dp-bouton-clair" [routerLink]="['/', routes.Classification_PATH, 'prediction']">
+        <i class="pi pi-camera" aria-hidden="true"></i> Tester une photo
+    </a>
 </section>

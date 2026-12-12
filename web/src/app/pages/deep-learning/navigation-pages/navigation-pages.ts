@@ -18,17 +18,19 @@ export interface PageModule {
     imports: [RouterLink, ButtonDirective],
     template: `
         @if (position() === 'haut') {
-            <nav class="card !mb-0 !p-2 flex gap-1 overflow-x-auto" aria-label="Pages du module">
+            <nav class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-surface-200 bg-surface-0 p-1.5 shadow-sm dark:border-surface-700 dark:bg-surface-900" aria-label="Pages du module">
                 @for (p of pages(); track p.id; let n = $index) {
                     <a [routerLink]="['/', base(), p.id]"
-                       class="flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors"
-                       [class.bg-primary]="p.id === active()"
-                       [class.text-primary-contrast]="p.id === active()"
+                       class="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors"
+                       [class.bg-surface-900]="p.id === active()"
+                       [class.text-white]="p.id === active()"
+                       [class.dark:bg-surface-0]="p.id === active()"
+                       [class.dark:text-surface-900]="p.id === active()"
                        [class.text-muted-color]="p.id !== active()"
                        [class.hover:bg-surface-100]="p.id !== active()"
                        [attr.aria-current]="p.id === active() ? 'page' : null">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px]"
-                              [class.bg-white/25]="p.id === active()"
+                              [class.bg-primary]="p.id === active()"
                               [class.bg-surface-200]="p.id !== active()"
                               [class.dark:bg-surface-700]="p.id !== active()">{{ n + 1 }}</span>
                         <i [class]="p.icon"></i>
@@ -39,13 +41,13 @@ export interface PageModule {
         } @else {
             <div class="flex items-center justify-between gap-3">
                 @if (precedente(); as p) {
-                    <a pButton [routerLink]="['/', base(), p.id]" icon="pi pi-arrow-left" [label]="'Précédent : ' + p.label" severity="secondary" [outlined]="true"></a>
+                    <a pButton [routerLink]="['/', base(), p.id]" icon="pi pi-arrow-left" [label]="'Précédent : ' + p.label" severity="secondary" [outlined]="true" [rounded]="true"></a>
                 } @else {
                     <span></span>
                 }
                 <span class="hidden text-sm text-muted-color sm:inline">Page {{ rang() + 1 }} / {{ pages().length }}</span>
                 @if (suivante(); as p) {
-                    <a pButton [routerLink]="['/', base(), p.id]" icon="pi pi-arrow-right" iconPos="right" [label]="'Suivant : ' + p.label"></a>
+                    <a pButton [routerLink]="['/', base(), p.id]" icon="pi pi-arrow-right" iconPos="right" [label]="'Suivant : ' + p.label" [rounded]="true"></a>
                 } @else {
                     <span></span>
                 }
