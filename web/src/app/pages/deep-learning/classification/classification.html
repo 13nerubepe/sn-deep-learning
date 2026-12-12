@@ -1,44 +1,72 @@
 <div class="flex flex-col gap-6">
 
-    <!-- En-tête -->
-    <div class="card !mb-0">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <i class="pi pi-image text-lg"></i>
+    <!-- En-tête : le module, le modèle retenu et ses 3 critères de choix sur le test -->
+    <div class="card !mb-0 overflow-hidden !p-0">
+        <div class="flex flex-col gap-6 p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex items-start gap-4">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-contrast shadow-sm">
+                    <i class="pi pi-image text-xl"></i>
                 </div>
-                <div>
-                    <h1 class="!m-0 !text-xl !font-semibold">Classification d'images de maladies de peau</h1>
-                    <span class="text-sm text-muted-color">Module 1 · réseau de neurones convolutif (CNN) entraîné sur le 20 Skin Diseases Dataset (5 dernières classes)</span>
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs font-semibold text-primary">Module 1 · Notebook 1</span>
+                    <h1 class="!m-0 !text-2xl !font-semibold">Classification de maladies de peau</h1>
+                    <span class="max-w-xl text-sm text-muted-color">
+                        Un réseau de neurones convolutif (CNN) propose la maladie la plus probable parmi
+                        {{ nbMaladies() }} maladies du 20 Skin Diseases Dataset (Kaggle), et montre où il a regardé.
+                    </span>
                 </div>
             </div>
 
             @if (info(); as i) {
-                <div class="flex flex-wrap gap-2">
-                    <p-tag [value]="'Modèle : ' + nomModele(i.architecture)" severity="info" />
-                    @if (i.score_test !== null && i.score_test !== undefined) {
-                        <p-tag [value]="'Accuracy équilibrée ISIC (test) : ' + (i.score_test | percent: '1.0-1')" severity="success" />
-                    }
-                    @if (i.f1_test !== null) {
-                        <p-tag [value]="'F1 macro (test) : ' + (i.f1_test | percent: '1.0-1')" severity="secondary" />
-                    }
-                    @if (i.accuracy_test !== null) {
-                        <p-tag [value]="'Accuracy (test) : ' + (i.accuracy_test | percent: '1.0-1')" severity="secondary" />
+                <div class="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-surface-200 bg-surface-200 dark:border-surface-700 dark:bg-surface-700">
+                    @for (k of [
+                        { titre: 'Accuracy équilibrée', sous: '1er critère (ISIC)', valeur: i.score_test },
+                        { titre: 'Précision macro', sous: '2e critère', valeur: i.precision_macro_test ?? i.metriques_test?.['Précision macro'] },
+                        { titre: 'AUC', sous: '3e critère', valeur: i.metriques_test?.['AUROC macro'] }
+                    ]; track k.titre) {
+                        <div class="flex min-w-[7.5rem] flex-col gap-0.5 bg-surface-0 px-4 py-3 dark:bg-surface-900">
+                            <span class="text-[11px] text-muted-color">{{ k.sous }}</span>
+                            <span class="text-2xl font-semibold tabular-nums" [class]="couleurCritere(k.valeur)">
+                                {{ k.valeur === null || k.valeur === undefined ? '—' : (k.titre === 'AUC' ? (k.valeur | number: '1.2-2') : (k.valeur | percent: '1.0-0')) }}
+                            </span>
+                            <span class="text-xs font-medium">{{ k.titre }}</span>
+                        </div>
                     }
                 </div>
             }
         </div>
 
         @if (info(); as i) {
-            <div class="mt-4 flex flex-wrap gap-2">
-                <span class="text-sm text-muted-color">Maladies reconnues :</span>
-                @for (classe of i.classes; track classe) {
-                    <span class="rounded-full bg-surface-100 px-3 py-1 text-xs font-medium dark:bg-surface-800">{{ classe }}</span>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-surface-200 bg-surface-50 px-6 py-3 text-sm dark:border-surface-700 dark:bg-surface-950">
+                <span class="flex items-center gap-2">
+                    <i class="pi pi-microchip-ai text-primary"></i>
+                    <span class="text-muted-color">Modèle</span>
+                    <span class="font-medium">{{ nomModele(i.architecture) }}</span>
+                </span>
+                <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-muted-color">Maladies reconnues</span>
+                    @for (court of i.noms_courts; track court; let k = $index) {
+                        <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary" [title]="i.classes[k]">{{ court }}</span>
+                    }
+                </span>
+                @if (i.maladies_exclues?.length) {
+                    <span class="flex items-center gap-2 text-xs text-muted-color">
+                        <i class="pi pi-info-circle"></i>
+                        Exclues faute d'images : {{ i.maladies_exclues!.join(', ') }}
+                    </span>
+                }
+                @if (i.seuil_a_verifier) {
+                    <span class="flex items-center gap-2 text-xs text-muted-color">
+                        <i class="pi pi-shield"></i>
+                        Seuil « à vérifier » : {{ i.seuil_a_verifier | percent: '1.0-0' }}
+                    </span>
                 }
             </div>
         }
         @if (erreurInfo()) {
-            <p-message severity="warn" styleClass="mt-4" [text]="erreurInfo()!" />
+            <div class="px-6 pb-5">
+                <p-message severity="warn" [text]="erreurInfo()!" />
+            </div>
         }
     </div>
 
@@ -120,6 +148,23 @@
                             </p>
                         }
 
+                        @if (i.rappel_topk_test !== null && i.rappel_topk_test !== undefined || i.seuil_a_verifier) {
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                @if (i.rappel_topk_test !== null && i.rappel_topk_test !== undefined) {
+                                    <div class="flex items-center gap-4 rounded-xl bg-primary/5 p-4">
+                                        <span class="text-2xl font-semibold tabular-nums text-primary">{{ i.rappel_topk_test | percent: '1.0-0' }}</span>
+                                        <span class="text-sm">Rappel top-{{ i.top_k ?? 2 }} : la vraie maladie est parmi les {{ i.top_k ?? 2 }} premières propositions</span>
+                                    </div>
+                                }
+                                @if (i.seuil_a_verifier) {
+                                    <div class="flex items-center gap-4 rounded-xl bg-amber-500/10 p-4">
+                                        <span class="text-2xl font-semibold tabular-nums text-amber-600">{{ i.seuil_a_verifier | percent: '1.0-0' }}</span>
+                                        <span class="text-sm">Seuil de confiance choisi sur la validation : en dessous, l'image est « à vérifier par un médecin »</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+
                         @if (rappels().length) {
                             <div class="flex flex-col gap-3">
                                 <span class="text-sm font-medium">Sensibilité par maladie (part des cas retrouvés)</span>
@@ -153,7 +198,7 @@
                         <div>
                             <h2 class="!m-0 !text-lg !font-semibold">Comparaison des {{ comparaison().length }} CNN</h2>
                             <span class="text-sm text-muted-color">
-                                Jeu de validation · {{ i.critere_choix ?? 'règle ISIC : accuracy équilibrée, puis AUC' }} · le modèle en orange est celui utilisé par l'application
+                                Phase 1 du notebook, jeu de validation, même budget pour tous · classés par la règle : accuracy équilibrée (ISIC), puis précision macro, puis AUC (égalité si écart < 0,01) · la ligne surlignée est l'architecture du modèle de l'application
                             </span>
                         </div>
                         <div class="overflow-x-auto">
@@ -163,9 +208,10 @@
                                         <th class="py-2 pr-3">Rang</th>
                                         <th class="py-2 pr-3">Modèle</th>
                                         <th class="py-2 pr-3 text-right">Acc. équilibrée (ISIC)</th>
+                                        <th class="py-2 pr-3 text-right">Précision macro</th>
+                                        <th class="py-2 pr-3 text-right">AUC</th>
                                         <th class="py-2 pr-3 text-right">F1 macro</th>
-                                                <th class="py-2 pr-3 text-right">Spécificité</th>
-                                        <th class="py-2 pr-3 text-right">AUC (départage)</th>
+                                        <th class="py-2 pr-3 text-right">Spécificité</th>
                                         <th class="py-2 pr-3 text-right">Écart train-val</th>
                                         <th class="py-2 pr-3 text-right">Époques</th>
                                         <th class="py-2 pr-3 text-right">Paramètres</th>
@@ -185,9 +231,10 @@
                                                 }
                                             </td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.score === null ? '—' : (l.score | number: '1.3-3') }}</td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ l.precision === null || l.precision === undefined ? '—' : (l.precision | number: '1.3-3') }}</td>
+                                            <td class="py-2 pr-3 text-right tabular-nums">{{ l.auroc === null ? '—' : (l.auroc | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.f1 === null ? '—' : (l.f1 | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.specificite === null ? '—' : (l.specificite | number: '1.3-3') }}</td>
-                                            <td class="py-2 pr-3 text-right tabular-nums">{{ l.auroc === null ? '—' : (l.auroc | number: '1.3-3') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums" [class.text-red-500]="(l.ecart ?? 0) > 0.3">{{ l.ecart === null ? '—' : (l.ecart | number: '1.2-2') }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.epoques ?? '—' }}</td>
                                             <td class="py-2 pr-3 text-right tabular-nums">{{ l.params_m === null ? '—' : (l.params_m | number: '1.1-1') + ' M' }}</td>
@@ -303,39 +350,48 @@
                     } @else if (erreur()) {
                         <p-message severity="error" [text]="erreur()!" />
                     } @else if (resultat(); as r) {
-                        @if (r.gradcam) {
-                            <div class="flex flex-col gap-2">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-sm font-medium">Où le CNN a-t-il regardé ?</span>
-                                    <p-selectbutton [options]="optionsVue" [ngModel]="vue()" (ngModelChange)="vue.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
-                                </div>
-                                <img [src]="vue() === 'gradcam' ? r.gradcam : apercu()" alt="Carte Grad-CAM" class="mx-auto aspect-square w-full max-w-80 rounded-xl object-cover" />
-                                @if (vue() === 'gradcam') {
-                                    <div class="flex items-center gap-2 text-xs text-muted-color">
-                                        <span>Peu important</span>
-                                        <span class="h-2 flex-1 rounded-full" style="background: linear-gradient(90deg, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000)"></span>
-                                        <span>Très important</span>
-                                    </div>
-                                    <span class="text-xs text-muted-color">Grad-CAM : les zones rouges sont celles qui ont le plus compté dans la décision du modèle.</span>
+                        <!-- Diagnostic proposé : jauge de confiance avec le repère du seuil -->
+                        <div class="flex items-center gap-5 rounded-2xl border p-4"
+                             [class]="r.a_verifier || r.avis === 'tres_incertain' ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30' : 'border-green-300 bg-green-50 dark:border-green-800 dark:bg-green-950/30'">
+                            <svg viewBox="0 0 128 128" class="h-28 w-28 shrink-0 -rotate-90" role="img" [attr.aria-label]="'Confiance ' + (r.prediction.probabilite | percent: '1.0-0')">
+                                <circle cx="64" cy="64" [attr.r]="rayonJauge" fill="none" stroke-width="12" class="stroke-surface-200 dark:stroke-surface-700" />
+                                <circle cx="64" cy="64" [attr.r]="rayonJauge" fill="none" stroke-width="12" stroke-linecap="round"
+                                        [attr.stroke-dasharray]="traitJauge(r.prediction.probabilite)"
+                                        [class]="r.a_verifier || r.avis === 'tres_incertain' ? 'stroke-amber-500' : 'stroke-green-600'" />
+                                @if (r.seuil !== undefined) {
+                                    <g [attr.transform]="'rotate(' + angleSeuil(r.seuil) + ' 64 64)'">
+                                        <line x1="120" y1="64" x2="104" y2="64" stroke-width="3" class="stroke-surface-900 dark:stroke-surface-0" />
+                                    </g>
+                                }
+                                <text x="64" y="64" transform="rotate(90 64 64)" text-anchor="middle" dominant-baseline="central"
+                                      class="fill-current text-[26px] font-semibold">{{ r.prediction.probabilite | percent: '1.0-0' }}</text>
+                            </svg>
+                            <div class="flex min-w-0 flex-col gap-1">
+                                <span class="text-xs text-muted-color">Maladie la plus probable</span>
+                                <span class="text-2xl font-semibold leading-tight">{{ r.prediction.nom_court }}</span>
+                                <span class="truncate text-xs text-muted-color" [title]="r.prediction.classe">{{ r.prediction.classe }}</span>
+                                @if (r.a_verifier || r.avis === 'tres_incertain') {
+                                    <span class="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white">
+                                        <i class="pi pi-user-edit text-xs"></i> À vérifier par un médecin
+                                    </span>
+                                } @else {
+                                    <span class="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-xs font-semibold text-white">
+                                        <i class="pi pi-check text-xs"></i> Confiance suffisante
+                                    </span>
+                                }
+                                @if (r.seuil !== undefined) {
+                                    <span class="text-[11px] text-muted-color">Repère noir : seuil de {{ r.seuil | percent: '1.0-0' }} choisi sur la validation</span>
                                 }
                             </div>
-                        }
-
-                        <div class="flex items-center justify-between gap-4 rounded-2xl bg-primary/10 p-5">
-                            <div>
-                                <span class="text-sm text-muted-color">Maladie prédite</span>
-                                <div class="text-2xl font-semibold">{{ r.prediction.classe }}</div>
-                            </div>
-                            <p-tag [value]="'Confiance ' + (r.prediction.probabilite | percent: '1.0-1')" [severity]="severite(r.prediction.probabilite)" />
                         </div>
 
                         <div class="flex flex-col gap-3">
-                            <span class="text-sm font-medium">Probabilité de chaque maladie (les 3 premières sont mises en avant)</span>
+                            <span class="text-sm font-medium">Probabilité de chaque maladie · les {{ topK() }} premières propositions sont mises en avant</span>
                             @for (p of r.probabilites; track p.classe; let rang = $index) {
-                                <div class="flex flex-col gap-1" [class.opacity-50]="rang >= 3">
+                                <div class="flex flex-col gap-1" [class.opacity-50]="rang >= topK()">
                                     <div class="flex justify-between text-sm">
-                                        <span [class.font-semibold]="p.classe === r.prediction.classe">
-                                            @if (rang < 3) {
+                                        <span [class.font-semibold]="p.classe === r.prediction.classe" [title]="p.classe">
+                                            @if (rang < topK()) {
                                                 <span class="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary">{{ rang + 1 }}</span>
                                             }
                                             {{ p.nom_court }}
@@ -349,8 +405,23 @@
 
                         @if (r.avis) {
                             <p-message [severity]="messageAvis(r).severite" [text]="messageAvis(r).texte" />
-                        } @else if (r.prediction.probabilite < 0.5) {
-                            <p-message severity="warn" text="Confiance faible : le modèle hésite entre plusieurs maladies." />
+                        }
+
+                        @if (r.gradcam) {
+                            <div class="flex flex-col gap-2 rounded-2xl border border-surface-200 p-3 dark:border-surface-700">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-sm font-medium">Où le CNN a-t-il regardé ?</span>
+                                    <p-selectbutton [options]="optionsVue" [ngModel]="vue()" (ngModelChange)="vue.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
+                                </div>
+                                <img [src]="vue() === 'gradcam' ? r.gradcam : apercu()" alt="Carte Grad-CAM" class="mx-auto aspect-square w-full max-w-72 rounded-xl object-cover" />
+                                @if (vue() === 'gradcam') {
+                                    <div class="flex items-center gap-2 text-xs text-muted-color">
+                                        <span>Peu important</span>
+                                        <span class="h-2 flex-1 rounded-full" style="background: linear-gradient(90deg, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000)"></span>
+                                        <span>Très important</span>
+                                    </div>
+                                }
+                            </div>
                         }
                     } @else {
                         <div class="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-muted-color">

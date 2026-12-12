@@ -52,29 +52,29 @@ export class NotebookComponent implements OnInit {
             couleur: 'peau',
             icone: 'pi pi-image',
             titre: 'Reconnaître une maladie de peau sur une photo',
-            resume: "Un réseau de neurones convolutif (CNN) apprend à reconnaître 5 maladies de peau. Neuf CNN sont comparés, puis le meilleur est choisi selon la règle du challenge ISIC et branché dans l'application.",
+            resume: "Un réseau de neurones convolutif (CNN) apprend à reconnaître 3 maladies de peau. Neuf CNN sont comparés, puis la meilleure configuration est choisie avec une règle inspirée du challenge ISIC, vérifiée en validation croisée et branchée dans l'application.",
             faits: [
-                { titre: 'Données', valeur: '20 Skin Diseases Dataset (Kaggle) : les 5 dernières classes, 596 photos après nettoyage' },
+                { titre: 'Données', valeur: '20 Skin Diseases Dataset (Kaggle) : Tinea, Vascular Tumors et Warts (380 photos d’entraînement, 67 de validation, 128 de test)' },
                 { titre: 'Modèle', valeur: this.modeleRetenu() ? `${this.modeleRetenu()}, choisi parmi 9 CNN` : '9 CNN comparés, dont 8 pré-entraînés sur ImageNet' },
-                { titre: 'Critère de choix', valeur: 'Moins de malades ratés (moyenne des rappels, règle ISIC), puis moins de fausses alertes (précision), puis AUC' }
+                { titre: 'Règle de choix', valeur: 'Moins de malades ratés (accuracy équilibrée, ISIC), puis moins de fausses alertes (précision macro), puis AUC' }
             ],
             etapes: [
-                { titre: 'Récupérer les données', texte: 'Le dataset est lu depuis le dossier local, ou téléchargé depuis Kaggle avec kagglehub.' },
-                { titre: 'Explorer les images', texte: 'Structure des dossiers, formats, tailles, couleurs. Constat : Warts représente la moitié des photos, Urticaria moins de 1 %.' },
-                { titre: 'Nettoyer', texte: '26 doublons retirés grâce à une empreinte MD5, dont 4 présents à la fois dans le train et le test (fuite de données).' },
-                { titre: 'Découper', texte: 'Train et validation contiennent les 5 maladies ; le test de Kaggle reste intact pour la note finale.' },
-                { titre: 'Corriger le déséquilibre', texte: 'Les maladies rares sont tirées plus souvent. Un graphique avant / après vérifie que chaque maladie pèse environ 20 %.' },
-                { titre: "Montrer qu'un CNN fait maison ne suffit pas", texte: "Ses courbes montrent à la fois du sous-apprentissage et du sur-apprentissage : on passe au transfer learning." },
-                { titre: 'Transfer learning, puis fine-tuning', texte: "D'abord seule la dernière couche apprend (AdamW, taux 0,001), puis tout le réseau, plus doucement (taux 0,0001)." },
-                { titre: 'Comparer pour choisir', texte: 'Les 9 architectures, puis la gestion du déséquilibre, le taux d’apprentissage et la stratégie. Les 2 meilleures configurations passent en validation croisée.' },
-                { titre: 'Entraîner le modèle final', texte: 'Un seul entraînement long, puis vérification de l’équilibre entre maladies et du sur-apprentissage.' },
-                { titre: 'Évaluer sur le test', texte: 'Une seule fois : matrice de confusion, malades ratés et fausses alertes de chaque maladie, rappel top-3 et seuil « à vérifier par un médecin ».' },
-                { titre: 'Expliquer et exporter', texte: "Grad-CAM montre où le réseau regarde. Le modèle est exporté pour l'application, puis rechargé pour vérifier qu'il donne les mêmes résultats." }
+                { titre: 'Explorer les images', texte: 'Structure des dossiers, formats, tailles, couleurs et luminosité de chaque maladie, recherche des images illisibles.' },
+                { titre: 'Nettoyer', texte: 'Doublons retirés grâce à une empreinte MD5, y compris les photos du train déjà présentes dans le test (fuite de données).' },
+                { titre: 'Découper, puis décider', texte: 'Découpage stratifié train / validation / test. Urticaria et Vasculitis sont exclues : trop peu d’images pour les apprendre ET les noter (règle : 10 images au total, 5 dans le test).' },
+                { titre: 'Préparer les images', texte: '224 × 224 pixels, normalisation ImageNet ; augmentation (recadrage, miroirs, rotation, lumière) sur le train seulement, sans toucher à la teinte, qui est un signe médical.' },
+                { titre: 'Gérer le déséquilibre', texte: '7 méthodes comparées à l’absence de correction : suréchantillonnage, sous-échantillonnage, augmentation ciblée, poids de classes, class-balanced loss, focal loss, logit adjustment.' },
+                { titre: "Montrer qu'un CNN de zéro ne suffit pas", texte: 'Avec 380 photos, le CNN construit de zéro reste en sous-apprentissage : on passe au transfer learning.' },
+                { titre: 'Transfer learning en deux temps', texte: "Temps 1 : seule la nouvelle tête apprend (AdamW, taux 0,001). Temps 2 : fine-tuning de tout le réseau, plus doucement (taux 0,0001), avec early stopping." },
+                { titre: 'Comparer un facteur à la fois', texte: 'Phase 1 : les 9 architectures. Phase 2 : le déséquilibre. Phase 3 : taux d’apprentissage et augmentation. Phase 4 : la stratégie de fine-tuning. Phase 5 : validation croisée à 5 plis des 2 meilleures.' },
+                { titre: 'Entraîner et contrôler le modèle final', texte: 'Un entraînement plus long, puis diagnostic du sur-apprentissage, 3 remèdes comparés, et vérification de l’équilibre entre maladies.' },
+                { titre: 'Évaluer sur le test, une seule fois', texte: 'Intervalles de confiance, matrice de confusion, rappel et précision de chaque maladie, courbes ROC, rappel top-2 et seuil « à vérifier par un médecin ».' },
+                { titre: 'Expliquer et exporter', texte: "Grad-CAM montre où le réseau regarde. Le modèle est exporté pour l'application, puis rechargé pour vérifier qu'il donne les mêmes probabilités." }
             ],
             retenir: [
-                'Urticaria ne compte que 5 photos : son rappel reste fragile, même avec la validation croisée.',
+                'Seules 3 maladies sur 5 sont gardées : Urticaria et Vasculitis ont trop peu de photos pour être notées de façon fiable.',
                 'Sur CPU, la validation croisée n’a été faite que pour les 2 meilleures configurations.',
-                'Le modèle aide à orienter, il ne remplace pas un diagnostic médical.'
+                'Le modèle aide à orienter, il ne remplace pas un diagnostic médical : sous le seuil de confiance, l’image est à faire vérifier.'
             ],
             module: { libelle: 'Tester le modèle sur une photo', route: AppConstantRoute.Classification_PATH }
         };

@@ -131,7 +131,7 @@ def calculer_gradcam(modele, couche, entree, classe):
         modele.zero_grad(set_to_none=True)
         with torch.enable_grad():
             x = entree.clone().requires_grad_(True)
-            scores = modele(x)                              # 5 scores
+            scores = modele(x)                              # un score par maladie
             scores[0, classe].backward()                    # gradient du score de la classe prédite
     finally:
         accroche.remove()
@@ -202,7 +202,7 @@ def info_classification():
     infos = charger_classifieur()["infos"]
     return {
         "architecture": infos["arch"],                                 # modèle retenu dans le notebook 1
-        "classes": infos["classes"],                                   # noms complets des 5 maladies
+        "classes": infos["classes"],                                   # noms complets des maladies gardées
         "noms_courts": infos.get("noms_courts", infos["classes"]),     # noms courts (affichage)
         "taille_image": infos.get("img_size", 224),                    # taille d'entrée du CNN
         "f1_validation": infos.get("val_f1_macro"),                    # anciens champs (toujours fournis)
@@ -215,7 +215,14 @@ def info_classification():
         "ic_test": infos.get("ic_test", {}),                           # intervalles de confiance à 95 %
         "rappel_par_classe_test": infos.get("rappel_par_classe_test", {}),   # sensibilité de chaque maladie
         "nb_images_test": infos.get("nb_images_test"),                 # taille du jeu de test
-        "comparaison": infos.get("comparaison", []),                   # tableau des 9 CNN (section 10-b)
+        "comparaison": infos.get("comparaison", []),                   # tableau des 9 CNN (phase 1, section 12.7)
+        # Champs du notebook final (3 maladies) : absents avec un ancien classes.json
+        "precision_macro_test": infos.get("test_precision_macro"),     # fausses alertes (2e critère de choix)
+        "seuil_a_verifier": infos.get("seuil_a_verifier"),             # sous ce seuil : « à vérifier par un médecin » (14.7)
+        "top_k": infos.get("top_k"),                                   # nombre de propositions regardées (top-2 avec 3 maladies)
+        "rappel_topk_test": infos.get("rappel_top3_test"),             # vraie maladie parmi les top_k propositions (14.5)
+        "configuration": infos.get("configuration", {}),               # réglages retenus (déséquilibre, augmentation, ...)
+        "maladies_exclues": infos.get("maladies_exclues", []),         # maladies écartées en 5.3 (trop peu d'images)
     }
 
 
@@ -240,9 +247,11 @@ async def predire(fichier: UploadFile = File(...), gradcam: bool = True):
     # Incertitude : entropie normalisée (0 = sûr de lui, 1 = répond au hasard)
     entropie = -sum(p * math.log(p) for p in probas if p > 0) / math.log(len(probas))
     ecart_top2 = resultats[0]["probabilite"] - resultats[1]["probabilite"]
-    if resultats[0]["probabilite"] < 0.4 or entropie > 0.8:
-        avis = "tres_incertain"                             # image hors sujet ou très ambiguë
-    elif resultats[0]["probabilite"] < 0.6 or ecart_top2 < 0.15:
+    seuil = float(infos.get("seuil_a_verifier") or 0.6)     # seuil choisi sur la validation (notebook, 14.7)
+    a_verifier = resultats[0]["probabilite"] < seuil        # même règle que dans le notebook
+    if resultats[0]["probabilite"] < 1 / len(probas) + 0.1 or entropie > 0.9:
+        avis = "tres_incertain"                             # presque le hasard : image hors sujet ou très ambiguë
+    elif a_verifier or ecart_top2 < 0.15:
         avis = "hesitant"                                   # deux maladies possibles
     else:
         avis = "confiant"
@@ -255,7 +264,9 @@ async def predire(fichier: UploadFile = File(...), gradcam: bool = True):
         except Exception:
             carte = None                                    # la prédiction reste valable sans la carte
     return {"prediction": resultats[0], "probabilites": resultats, "architecture": infos["arch"],
-            "incertitude": round(entropie, 4), "avis": avis, "gradcam": carte}
+            "incertitude": round(entropie, 4), "avis": avis, "gradcam": carte,
+            "seuil": round(seuil, 4), "a_verifier": a_verifier,
+            "top_k": int(infos.get("top_k") or min(3, len(probas) - 1))}
 
 
 @app.get("/classification/exemples")

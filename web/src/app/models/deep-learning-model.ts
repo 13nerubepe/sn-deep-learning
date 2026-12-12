@@ -19,12 +19,20 @@ export interface InfoClassification {
     rappel_par_classe_test?: Record<string, number | null>;      // sensibilité de chaque maladie
     nb_images_test?: number | null;
     comparaison?: LigneComparaison[];                             // les 9 CNN comparés
+    // Champs du notebook final (3 maladies)
+    precision_macro_test?: number | null;                         // fausses alertes (2e critère de choix)
+    seuil_a_verifier?: number | null;                             // sous ce seuil : « à vérifier par un médecin »
+    top_k?: number | null;                                        // nombre de propositions regardées (top-2)
+    rappel_topk_test?: number | null;                             // vraie maladie parmi les top_k propositions
+    configuration?: Record<string, string | number>;              // réglages retenus par les phases 2 à 4
+    maladies_exclues?: string[];                                  // maladies écartées (trop peu d'images)
 }
 
 // Une ligne du tableau de comparaison des CNN (section 10-b du notebook)
 export interface LigneComparaison {
     modele: string;
     score: number | null;
+    precision?: number | null;                                    // précision macro (fausses alertes)
     accuracy: number | null;
     sensibilite: number | null;
     specificite: number | null;
@@ -51,6 +59,9 @@ export interface ResultatClassification {
     incertitude?: number;                                         // entropie normalisée : 0 = sûr, 1 = hasard
     avis?: 'confiant' | 'hesitant' | 'tres_incertain';
     gradcam?: string | null;                                      // image PNG (base64) avec la carte de chaleur
+    seuil?: number;                                               // seuil de confiance choisi sur la validation
+    a_verifier?: boolean;                                         // confiance sous le seuil : à vérifier par un médecin
+    top_k?: number;                                               // nombre de propositions à regarder
 }
 
 // Image de test exportée par le notebook

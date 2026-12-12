@@ -32,6 +32,8 @@ export class ClassificationComponent implements OnInit, OnDestroy {
 
     readonly routes = AppConstantRoute;
 
+    resultat = signal<ResultatClassification | null>(null);   // dernière prédiction
+
     // Les pages du module 1 (une adresse par page : /classification-images/<id>)
     readonly pages: PageModule[] = [
         { id: 'prediction', label: 'Prédiction', icon: 'pi pi-image' },
@@ -47,10 +49,11 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     info = signal<InfoClassification | null>(null);           // modèle utilisé
     erreurInfo = signal<string | null>(null);
 
-    // Critères du notebook : règle ISIC d'abord (accuracy équilibrée, puis AUC), les autres pour information
+    // Critères du notebook : la règle de choix d'abord (accuracy équilibrée, précision macro, AUC), les autres pour information
     readonly criteres = [
-        { cle: 'Accuracy équilibrée', titre: 'Accuracy équilibrée (ISIC)', aide: 'Critère de choix : moyenne des rappels de chaque maladie' },
-        { cle: 'AUROC macro', titre: 'AUC', aide: 'Départage ISIC : qualité des probabilités (0,5 = hasard, 1 = parfait)' },
+        { cle: 'Accuracy équilibrée', titre: 'Accuracy équilibrée (ISIC)', aide: '1er critère : moyenne des rappels, peu de malades ratés' },
+        { cle: 'Précision macro', titre: 'Précision macro', aide: '2e critère : peu de fausses alertes' },
+        { cle: 'AUROC macro', titre: 'AUC', aide: '3e critère : qualité des probabilités (0,5 = hasard, 1 = parfait)' },
         { cle: 'Accuracy', titre: 'Accuracy', aide: 'Part des images bien classées' },
         { cle: 'Spécificité macro', titre: 'Spécificité', aide: 'Évite les fausses alertes' },
         { cle: 'Sensib. pire classe', titre: 'Pire classe', aide: 'Rappel de la maladie la moins bien reconnue' },
@@ -67,10 +70,40 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     // Sensibilité de chaque maladie sur le test
     rappels = computed(() => Object.entries(this.info()?.rappel_par_classe_test ?? {}).map(([classe, valeur]) => ({ classe, valeur })));
 
-    // Tableau de comparaison des CNN, classé selon la règle ISIC : accuracy équilibrée, puis AUC
-    comparaison = computed<LigneComparaison[]>(() =>
-        [...(this.info()?.comparaison ?? [])].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.auroc ?? 0) - (a.auroc ?? 0))
-    );
+    // Tableau de comparaison des CNN, classé avec la règle du notebook (11.3) :
+    // accuracy équilibrée, puis précision macro, puis AUC ; deux scores à moins de 0,01 sont à égalité
+    comparaison = computed<LigneComparaison[]>(() => {
+        const ecart = (x?: number | null, y?: number | null) => {
+            const d = (x ?? 0) - (y ?? 0);
+            return Math.abs(d) > 0.01 ? d : 0;
+        };
+        return [...(this.info()?.comparaison ?? [])].sort(
+            (a, b) => ecart(b.score, a.score) || ecart(b.precision, a.precision) || ecart(b.auroc, a.auroc)
+        );
+    });
+
+    // Nombre de maladies reconnues, et nombre de propositions à regarder (top-2 avec 3 maladies)
+    nbMaladies = computed(() => this.info()?.classes.length ?? 3);
+    topK = computed(() => this.resultat()?.top_k ?? this.info()?.top_k ?? Math.min(3, this.nbMaladies() - 1));
+    seuil = computed(() => this.resultat()?.seuil ?? this.info()?.seuil_a_verifier ?? null);
+
+    // Nom complet d'une maladie à partir de son nom court
+    nomComplet(court: string): string {
+        const i = this.info();
+        const k = i?.noms_courts.indexOf(court) ?? -1;
+        return i && k >= 0 ? i.classes[k] : court;
+    }
+
+    // Jauge circulaire de confiance (SVG) : longueur du trait pour une probabilité donnée
+    readonly rayonJauge = 52;
+    readonly perimetreJauge = 2 * Math.PI * 52;
+    traitJauge(p: number): string {
+        return `${(p * this.perimetreJauge).toFixed(1)} ${this.perimetreJauge.toFixed(1)}`;
+    }
+    // Position du repère du seuil sur la jauge (angle en degrés, 0 = en haut)
+    angleSeuil(s: number): number {
+        return s * 360;
+    }
 
     fichier = signal<File | null>(null);                       // image choisie
     apercu = signal<string | null>(null);                      // adresse locale de l'image, pour l'afficher
@@ -87,7 +120,6 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     historique = this.service.historique;                      // prédictions de la visite
 
     chargement = signal(false);                                // prédiction en cours
-    resultat = signal<ResultatClassification | null>(null);
     erreur = signal<string | null>(null);
 
     ngOnInit(): void {
@@ -188,13 +220,17 @@ export class ClassificationComponent implements OnInit, OnDestroy {
 
     // Message selon la confiance du modèle
     messageAvis(r: ResultatClassification): { severite: 'success' | 'warn' | 'error'; texte: string } {
+        const n = r.probabilites.length;
         if (r.avis === 'tres_incertain') {
-            return { severite: 'error', texte: "Le modèle est très incertain. L'image ne ressemble peut-être à aucune des 5 maladies apprises, ou elle n'est pas assez nette. Ne vous fiez pas à ce résultat." };
+            return { severite: 'error', texte: `Le modèle répond presque au hasard. L'image ne ressemble peut-être à aucune des ${n} maladies apprises, ou elle n'est pas assez nette : ne vous fiez pas à ce résultat.` };
+        }
+        if (r.a_verifier && r.seuil !== undefined) {
+            return { severite: 'warn', texte: `Confiance sous le seuil de ${Math.round(r.seuil * 100)} % choisi sur la validation : image à faire vérifier par un médecin. Les ${r.top_k ?? 2} premières propositions restent utiles pour orienter.` };
         }
         if (r.avis === 'hesitant') {
             return { severite: 'warn', texte: `Le modèle hésite entre ${r.probabilites[0].nom_court} et ${r.probabilites[1].nom_court}. Regardez les deux premières propositions.` };
         }
-        return { severite: 'success', texte: 'Le modèle est assez sûr de sa réponse.' };
+        return { severite: 'success', texte: 'Confiance suffisante : la réponse dépasse le seuil choisi dans le notebook.' };
     }
 
     // Garde une miniature de l'image et le résultat dans l'historique de la visite
