@@ -26,11 +26,15 @@ import { AppConstantRoute } from '@/app/constants';
                 <a [routerLink]="['/', routes.Notebook_PATH, 2]">Notebook 2 · NeuralProphet</a>
             </nav>
         </div>
-        <div class="dp-pied-bas">
+        <div class="dp-pied-bas pb-14">
             <span>© {{ annee }} DermaPharm AI</span>
             <span>Ne remplace ni un avis médical, ni un conseil en investissement.</span>
         </div>
-    </footer>`
+    </footer>
+    <!-- Signature en bas à droite de toutes les pages -->
+    <span class="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 rounded-full bg-surface-900 px-4 py-2 text-sm font-semibold text-white shadow-lg dark:bg-surface-0 dark:text-surface-900">
+        <i class="pi pi-sparkles text-xs" aria-hidden="true"></i> Powered by Neru
+    </span>`
 })
 export class AppFooter {
     readonly annee = new Date().getFullYear();
