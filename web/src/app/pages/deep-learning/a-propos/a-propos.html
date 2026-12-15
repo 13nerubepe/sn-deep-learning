@@ -18,12 +18,6 @@
                 Voir la prévision Merck
             </a>
         </div>
-        <p class="dp-preuve">
-            3 maladies de peau reconnues, 9 modèles CNN testés pour choisir le meilleur, validation croisée à 5 plis, test utilisé une seule fois
-            @if (prevision(); as p) {
-                — prévision Merck recalculée le {{ p.derniere_date.split('-').reverse().join('/') }}
-            }
-        </p>
     </div>
 
     <figure class="dp-heros-visuel">
