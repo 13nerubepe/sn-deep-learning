@@ -5,7 +5,6 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { ProgressBar } from 'primeng/progressbar';
 import { Skeleton } from 'primeng/skeleton';
-import { SelectButton } from 'primeng/selectbutton';
 import { Dialog } from 'primeng/dialog';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -22,7 +21,7 @@ import { DeepLearningService } from '@/app/pages/service/service/deep-learning-s
 @Component({
     selector: 'app-classification',
     standalone: true,
-    imports: [NavigationPages, DecimalPipe, PercentPipe, DatePipe, FormsModule, ButtonDirective, Message, ProgressBar, Skeleton, SelectButton, Dialog],
+    imports: [NavigationPages, DecimalPipe, PercentPipe, DatePipe, FormsModule, ButtonDirective, Message, ProgressBar, Skeleton, Dialog],
     templateUrl: './classification.html'
 })
 export class ClassificationComponent implements OnInit, OnDestroy {
@@ -111,23 +110,30 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     exemples = signal<ExempleImage[]>([]);                     // images de test du notebook
     graphiques = signal<GraphiqueNotebook[]>([]);              // graphiques du notebook
     graphiqueOuvert = signal<GraphiqueNotebook | null>(null);  // graphique affiché en grand
-    vue = signal<'image' | 'gradcam'>('gradcam');              // image d'origine ou carte Grad-CAM
-    readonly optionsVue = [
-        { label: 'Grad-CAM', value: 'gradcam' },
-        { label: 'Image d\'origine', value: 'image' }
-    ];
     historique = this.service.historique;                      // prédictions de la visite
 
     chargement = signal(false);                                // prédiction en cours
+    chargementLong = signal(false);                            // plus de 8 s : le serveur gratuit se réveille
+    private minuterie?: ReturnType<typeof setTimeout>;
     erreur = signal<string | null>(null);
 
     ngOnInit(): void {
-        this.service.getInfoClassification().subscribe({
-            next: (info) => this.info.set(info),
-            error: (e: HttpErrorResponse) => this.erreurInfo.set(this.messageErreur(e))
-        });
+        this.chargerInfo();
         this.service.getExemples().subscribe({ next: (liste) => this.exemples.set(liste), error: () => this.exemples.set([]) });
         this.service.getGraphiques().subscribe({ next: (liste) => this.graphiques.set(liste), error: () => this.graphiques.set([]) });
+    }
+
+    // Informations sur le modèle (architecture, scores) ; l'alerte disparaît dès que le serveur répond
+    chargerInfo(): void {
+        this.service.getInfoClassification().subscribe({
+            next: (info) => {
+                this.info.set(info);
+                this.erreurInfo.set(null);
+                if (!this.exemples().length) this.service.getExemples().subscribe({ next: (l) => this.exemples.set(l), error: () => {} });
+                if (!this.graphiques().length) this.service.getGraphiques().subscribe({ next: (l) => this.graphiques.set(l), error: () => {} });
+            },
+            error: (e: HttpErrorResponse) => this.erreurInfo.set(this.messageErreur(e))
+        });
     }
 
     // Adresse complète d'un fichier de l'API (exemple, graphique)
@@ -145,6 +151,7 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        clearTimeout(this.minuterie);
         this.libererApercu();
     }
 
@@ -188,19 +195,28 @@ export class ClassificationComponent implements OnInit, OnDestroy {
         const fichier = this.fichier();
         if (!fichier) return;
         this.chargement.set(true);
+        this.chargementLong.set(false);
+        clearTimeout(this.minuterie);
+        this.minuterie = setTimeout(() => this.chargementLong.set(true), 8000);
         this.erreur.set(null);
         this.service.predireImage(fichier).subscribe({
             next: (resultat) => {
                 this.resultat.set(resultat);
-                this.vue.set(resultat.gradcam ? 'gradcam' : 'image');
-                this.chargement.set(false);
+                this.finChargement();
                 this.ajouterHistorique(fichier, resultat);
+                if (!this.info()) this.chargerInfo();              // le serveur est réveillé : on récupère aussi les infos
             },
             error: (e: HttpErrorResponse) => {
                 this.erreur.set(this.messageErreur(e));
-                this.chargement.set(false);
+                this.finChargement();
             }
         });
+    }
+
+    private finChargement(): void {
+        clearTimeout(this.minuterie);
+        this.chargement.set(false);
+        this.chargementLong.set(false);
     }
 
     reinitialiser(): void {
@@ -291,7 +307,7 @@ export class ClassificationComponent implements OnInit, OnDestroy {
     }
 
     private messageErreur(e: HttpErrorResponse): string {
-        if (e.status === 0) return 'Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez dans un instant.';
+        if (e.status === 0 || e.status >= 500) return 'Le serveur ne répond pas encore (il se réveille parfois en 1 à 2 minutes). Cliquez sur « Relancer la prédiction » dans un instant.';
         return e.error?.detail ?? `Erreur ${e.status}`;
     }
 }

@@ -343,6 +343,9 @@
                     <h2 class="!m-0 !text-lg !font-semibold">2. Résultat</h2>
 
                     @if (chargement()) {
+                        @if (chargementLong()) {
+                            <p-message severity="info" text="Le serveur se réveille (offre gratuite) : la première analyse peut prendre 1 à 2 minutes. Les suivantes sont rapides." />
+                        }
                         <p-skeleton height="5rem" borderRadius="16px" />
                         @for (n of [1, 2, 3, 4, 5]; track n) {
                             <p-skeleton height="1.5rem" />
@@ -408,20 +411,30 @@
                         }
 
                         @if (r.gradcam) {
-                            <div class="flex flex-col gap-2 rounded-2xl border border-surface-200 p-3 dark:border-surface-700">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-sm font-medium">Où le CNN a-t-il regardé ?</span>
-                                    <p-selectbutton [options]="optionsVue" [ngModel]="vue()" (ngModelChange)="vue.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
+                            <!-- Grad-CAM : la photo et la carte côte à côte -->
+                            <div class="flex flex-col gap-3 rounded-2xl border border-surface-200 p-4 dark:border-surface-700">
+                                <div class="flex flex-col gap-0.5">
+                                    <span class="text-sm font-semibold">Où le CNN a-t-il regardé ? (Grad-CAM)</span>
+                                    <span class="text-xs text-muted-color">Les zones rouges et jaunes sont celles qui ont le plus pesé dans la réponse « {{ r.prediction.nom_court }} ».</span>
                                 </div>
-                                <img [src]="vue() === 'gradcam' ? r.gradcam : apercu()" alt="Carte Grad-CAM" class="mx-auto aspect-square w-full max-w-72 rounded-xl object-cover" />
-                                @if (vue() === 'gradcam') {
-                                    <div class="flex items-center gap-2 text-xs text-muted-color">
-                                        <span>Peu important</span>
-                                        <span class="h-2 flex-1 rounded-full" style="background: linear-gradient(90deg, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000)"></span>
-                                        <span>Très important</span>
-                                    </div>
-                                }
+                                <div class="grid grid-cols-2 gap-3">
+                                    <figure class="!m-0 flex flex-col gap-1.5">
+                                        <img [src]="apercu()" alt="Photo envoyée" class="aspect-square w-full rounded-xl object-cover" />
+                                        <figcaption class="text-center text-xs text-muted-color">Votre photo</figcaption>
+                                    </figure>
+                                    <figure class="!m-0 flex flex-col gap-1.5">
+                                        <img [src]="r.gradcam" alt="Carte Grad-CAM : zones regardées par le modèle" class="aspect-square w-full rounded-xl object-cover" />
+                                        <figcaption class="text-center text-xs text-muted-color">Carte Grad-CAM</figcaption>
+                                    </figure>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-muted-color">
+                                    <span>Peu important</span>
+                                    <span class="h-2 flex-1 rounded-full" style="background: linear-gradient(90deg, #0000ff, #00ffff, #00ff00, #ffff00, #ff0000)"></span>
+                                    <span>Très important</span>
+                                </div>
                             </div>
+                        } @else {
+                            <p-message severity="secondary" text="Carte Grad-CAM indisponible pour cette image : la prédiction reste valable." />
                         }
                     } @else {
                         <div class="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-muted-color">
