@@ -12,8 +12,8 @@ import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import { ColorType, CrosshairMode, LineSeries, LineStyle, createChart } from 'lightweight-charts';
-import type { IChartApi } from 'lightweight-charts';
+import { AreaSeries, ColorType, CrosshairMode, LineSeries, LineStyle, createChart, createSeriesMarkers } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, MouseEventParams, Time } from 'lightweight-charts';
 
 import { PointPrix, PrevisionAction } from '@/app/models/deep-learning-model';
 import { DeepLearningService } from '@/app/pages/service/service/deep-learning-service';
@@ -25,6 +25,7 @@ type Severite = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 const COULEUR_HISTORIQUE = '#2962ff';
 const COULEUR_PREVISION = '#ef6c00';
 const COULEUR_INTERVALLE = 'rgba(239, 108, 0, 0.45)';
+const COULEUR_BANDE = 'rgba(239, 108, 0, 0.16)';             // zone de l'intervalle à 90 %
 
 // Module 2 du projet Deep Learning : prévision du cours de Merck sur 20 séances avec NeuralProphet.
 // Les données arrivent du backend Django (/api/ml/prevision/merck/), qui interroge l'API de Machine Learning.
@@ -96,6 +97,10 @@ export class PrevisionComponent implements OnDestroy {
     @ViewChild('graphiqueBacktest') graphiqueBacktest?: ElementRef<HTMLDivElement>;
     private chart?: IChartApi;
     private chartBacktest?: IChartApi;
+    private fondsBandes: ISeriesApi<'Area'>[] = [];               // bas de chaque bande, peint de la couleur de la carte
+
+    // Lecture du jour survolé ou touché sur le graphique de prévision
+    survol = signal<{ date: string; texte: string; prevision: boolean } | null>(null);
     private observateurTheme?: MutationObserver;
 
     chargement = signal(true);                                    // vrai tant qu'aucune prévision n'est affichée
@@ -326,6 +331,8 @@ export class PrevisionComponent implements OnDestroy {
         if (!conteneur) return;
         this.chart?.remove();
         this.chart = createChart(conteneur, this.optionsGraphique(3));
+        this.fondsBandes = [];
+        this.survol.set(null);
         this.appliquerTheme();
 
         const seances = this.periodes.find((x) => x.id === this.periode())?.seances ?? 126;
@@ -335,11 +342,21 @@ export class PrevisionComponent implements OnDestroy {
         const points = annee !== null && complet
             ? complet.filter((x) => x.date.startsWith(String(annee)))
             : p.historique.slice(-seances);
-        const historique = this.chart.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: 'Historique', priceLineVisible: false });
+        const avecPrevision = annee === null || annee === Number(p.derniere_date.slice(0, 4));
+        const dernierConnu = p.historique.at(-1);
+        if (avecPrevision && this.avecIntervalle() && dernierConnu) {
+            this.dessinerBande(this.chart, conteneur, [
+                { time: dernierConnu.date, bas: dernierConnu.prix, haut: dernierConnu.prix },
+                ...p.previsions.map((x) => ({ time: x.date, bas: x.borne_basse ?? x.prix, haut: x.borne_haute ?? x.prix }))
+            ]);
+        }
+        const etroit = conteneur.clientWidth < 640;                // téléphone : pas d'étiquettes qui cachent les courbes
+        const historique = this.chart.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: etroit ? '' : 'Historique', priceLineVisible: false });
         historique.setData(points.map((x) => ({ time: x.date, value: x.prix })));
 
         // Année passée : seulement ses cours ; la prévision n'apparaît qu'avec l'année du dernier cours
-        if (annee !== null && annee !== Number(p.derniere_date.slice(0, 4))) {
+        if (!avecPrevision) {
+            this.suivreSurvol(this.chart, p);
             this.chart.timeScale().fitContent();
             this.suivreTheme();
             return;
@@ -351,26 +368,67 @@ export class PrevisionComponent implements OnDestroy {
             color: COULEUR_PREVISION,
             lineWidth: 2,
             lineStyle: LineStyle.Dashed,
-            title: `Prévision J+${p.horizon}`,
+            title: etroit ? '' : `Prévision J+${p.horizon}`,
             priceLineVisible: false
         });
         prevision.setData([...depart, ...p.previsions.map((x) => ({ time: x.date, value: x.prix }))]);
 
-        if (this.avecIntervalle()) {
-            for (const cle of ['borne_basse', 'borne_haute'] as const) {
-                const borne = this.chart.addSeries(LineSeries, {
-                    color: COULEUR_INTERVALLE,
-                    lineWidth: 1,
-                    lineStyle: LineStyle.Dotted,
-                    lastValueVisible: false,
-                    priceLineVisible: false,
-                    crosshairMarkerVisible: false
-                });
-                borne.setData([...depart, ...p.previsions.map((x) => ({ time: x.date, value: x[cle] ?? x.prix }))]);
-            }
+        if (dernier) {
+            createSeriesMarkers(historique, [{ time: dernier.date, position: 'aboveBar', color: COULEUR_HISTORIQUE, shape: 'circle', text: etroit ? '' : 'Dernier cours' }]);
         }
+        this.suivreSurvol(this.chart, p);
         this.chart.timeScale().fitContent();
         this.suivreTheme();
+    }
+
+    // Intervalle à 90 % dessiné comme une zone colorée (et non deux lignes qui se croisent).
+    // Astuce : une aire orange jusqu'à la borne haute, recouverte d'une aire de la couleur de la carte jusqu'à la borne basse.
+    // À appeler AVANT d'ajouter les courbes, pour qu'elles restent dessus.
+    private dessinerBande(graphique: IChartApi, conteneur: HTMLElement, points: { time: string; bas: number; haut: number }[]): void {
+        const commun = { lineVisible: false, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false } as const;
+        const haut = graphique.addSeries(AreaSeries, { ...commun, topColor: COULEUR_BANDE, bottomColor: COULEUR_BANDE, lineColor: 'transparent' });
+        haut.setData(points.map((x) => ({ time: x.time, value: x.haut })));
+        const fond = this.couleurCarte(conteneur);
+        const bas = graphique.addSeries(AreaSeries, { ...commun, topColor: fond, bottomColor: fond, lineColor: 'transparent' });
+        bas.setData(points.map((x) => ({ time: x.time, value: x.bas })));
+        this.fondsBandes.push(bas);
+    }
+
+    private couleurCarte(conteneur: HTMLElement): string {
+        const carte = conteneur.closest('.card') as HTMLElement | null;
+        const couleur = carte ? getComputedStyle(carte).backgroundColor : '';
+        return couleur && couleur !== 'rgba(0, 0, 0, 0)' ? couleur : '#ffffff';
+    }
+
+    // Au survol (ou au toucher sur téléphone), la date et les valeurs du jour s'affichent au-dessus du graphique
+    private suivreSurvol(graphique: IChartApi, p: PrevisionAction): void {
+        const previsions = new Map(p.previsions.map((x) => [x.date, x]));
+        const cours = new Map([...(this.historiqueComplet() ?? []), ...p.historique].map((x) => [x.date, x.prix]));
+        graphique.subscribeCrosshairMove((param: MouseEventParams<Time>) => {
+            const date = this.dateTexte(param.time);
+            if (!date) {
+                this.survol.set(null);
+                return;
+            }
+            const jour = new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+            const pr = previsions.get(date);
+            if (pr) {
+                const intervalle = pr.borne_basse != null && pr.borne_haute != null
+                    ? ` · entre ${this.format(pr.borne_basse)} et ${this.format(pr.borne_haute)} $ (${this.niveau()} %)` : '';
+                this.survol.set({ date, prevision: true, texte: `${jour} · prévu ${this.format(pr.prix)} $${intervalle}` });
+            } else if (cours.has(date)) {
+                this.survol.set({ date, prevision: false, texte: `${jour} · clôture ${this.format(cours.get(date)!)} $` });
+            } else {
+                this.survol.set(null);
+            }
+        });
+    }
+
+    private dateTexte(t: Time | undefined): string | null {
+        if (t === undefined) return null;
+        if (typeof t === 'string') return t;
+        if (typeof t === 'number') return new Date(t * 1000).toISOString().slice(0, 10);
+        return `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`;
     }
 
     // ---------- Graphique du backtest : vrais prix (bleu), prévus (orange) et intervalle ----------
@@ -382,19 +440,14 @@ export class PrevisionComponent implements OnDestroy {
         this.chartBacktest = createChart(conteneur, this.optionsGraphique(1));
         this.appliquerTheme();
         const points = p.backtest.points;
-        const reel = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: 'Prix réel', priceLineVisible: false });
-        reel.setData(points.map((x) => ({ time: x.date, value: x.reel })));
-        const prevu = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_PREVISION, lineWidth: 2, lineStyle: LineStyle.Dashed, title: 'Prévu', priceLineVisible: false });
-        prevu.setData(points.map((x) => ({ time: x.date, value: x.prevu })));
         if (points.some((x) => x.borne_basse != null)) {
-            for (const cle of ['borne_basse', 'borne_haute'] as const) {
-                const borne = this.chartBacktest.addSeries(LineSeries, {
-                    color: COULEUR_INTERVALLE, lineWidth: 1, lineStyle: LineStyle.Dotted,
-                    lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false
-                });
-                borne.setData(points.map((x) => ({ time: x.date, value: x[cle] ?? x.prevu })));
-            }
+            this.dessinerBande(this.chartBacktest, conteneur, points.map((x) => ({ time: x.date, bas: x.borne_basse ?? x.prevu, haut: x.borne_haute ?? x.prevu })));
         }
+        const etroit = conteneur.clientWidth < 640;
+        const reel = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: etroit ? '' : 'Prix réel', priceLineVisible: false });
+        reel.setData(points.map((x) => ({ time: x.date, value: x.reel })));
+        const prevu = this.chartBacktest.addSeries(LineSeries, { color: COULEUR_PREVISION, lineWidth: 2, lineStyle: LineStyle.Dashed, title: etroit ? '' : 'Prévu', priceLineVisible: false });
+        prevu.setData(points.map((x) => ({ time: x.date, value: x.prevu })));
         this.chartBacktest.timeScale().fitContent();
         this.suivreTheme();
     }
@@ -425,6 +478,12 @@ export class PrevisionComponent implements OnDestroy {
                 layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: sombre ? '#b2b5be' : '#5d606b' },
                 grid: { vertLines: { color: grille }, horzLines: { color: grille } }
             });
+        }
+        // Le bas des bandes reprend la couleur de la carte (claire ou sombre)
+        const conteneur = this.graphique?.nativeElement ?? this.graphiqueBacktest?.nativeElement;
+        if (conteneur) {
+            const fond = this.couleurCarte(conteneur);
+            for (const bas of this.fondsBandes) bas.applyOptions({ topColor: fond, bottomColor: fond });
         }
     }
 

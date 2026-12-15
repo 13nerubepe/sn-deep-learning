@@ -134,7 +134,7 @@
                             <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" [style.background]="couleurs.historique"></span>Prix réel</span>
                             <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prix prévu par NeuralProphet</span>
                             @if (b.couverture_intervalle != null) {
-                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" [style.border-color]="couleurs.prevision"></span>Intervalle à {{ niveau() }} %</span>
+                                <span class="flex items-center gap-2"><span class="inline-block h-3 w-6 rounded-sm" style="background: rgba(239, 108, 0, 0.22)"></span>Zone probable à {{ niveau() }} %</span>
                             }
                         </div>
                         <div #graphiqueBacktest class="h-[20rem] w-full"></div>
@@ -414,7 +414,7 @@
                                 <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prévision {{ p.horizon }} séances</span>
                             }
                             @if (avecIntervalle() && (annee() === null || annee() === +p.derniere_date.slice(0, 4))) {
-                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" [style.border-color]="couleurs.prevision"></span>Intervalle à {{ niveau() }} %</span>
+                                <span class="flex items-center gap-2"><span class="inline-block h-3 w-6 rounded-sm" style="background: rgba(239, 108, 0, 0.22)"></span>Zone probable à {{ niveau() }} %</span>
                             }
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -451,6 +451,10 @@
                     @if (chargementAnnees()) {
                         <p-skeleton height="24rem" borderRadius="12px" />
                     }
+                    <p class="!mb-2 !mt-0 min-h-5 text-xs" [class.text-muted-color]="!survol()" [class.font-medium]="!!survol()"
+                       [style.color]="survol()?.prevision ? couleurs.prevision : survol() ? couleurs.historique : null">
+                        {{ survol()?.texte ?? 'Survolez ou touchez le graphique pour lire le prix d\'un jour.' }}
+                    </p>
                     <div #graphique class="h-[24rem] w-full" [class.hidden]="chargementAnnees()"></div>
                 </div>
 
