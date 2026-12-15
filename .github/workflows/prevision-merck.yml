@@ -59,10 +59,21 @@ jobs:
           fi
           git commit -m "Prévision Merck du $(date -u +%Y-%m-%d)"
           git push origin HEAD:main
-          # dev suit main (avance rapide) ; si dev a divergé, on ne force rien
-          git fetch origin dev
-          if git merge-base --is-ancestor origin/dev HEAD; then
-            git push origin HEAD:dev
-          else
-            echo "::warning::dev a divergé de main : prévision publiée sur main seulement."
-          fi
+          # dev (branche mise en ligne par Netlify) : on y recopie seulement le fichier de prévision,
+          # sans toucher au reste de la branche. Deux essais si quelqu'un pousse sur dev au même moment.
+          cp web/public/donnees/prevision-merck.json "$RUNNER_TEMP/prevision-merck.json"
+          for essai in 1 2; do
+            git fetch origin dev
+            git checkout -B publication-dev origin/dev
+            cp "$RUNNER_TEMP/prevision-merck.json" web/public/donnees/prevision-merck.json
+            git add web/public/donnees/prevision-merck.json
+            if git diff --cached --quiet; then
+              echo "dev a déjà cette prévision."
+              break
+            fi
+            git commit -m "Prévision Merck du $(date -u +%Y-%m-%d)"
+            if git push origin HEAD:dev; then
+              break
+            fi
+            echo "::warning::dev a bougé pendant la publication : nouvel essai."
+          done
