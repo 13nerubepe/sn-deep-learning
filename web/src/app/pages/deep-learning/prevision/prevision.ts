@@ -18,7 +18,7 @@ import type { IChartApi } from 'lightweight-charts';
 import { PrevisionAction } from '@/app/models/deep-learning-model';
 import { DeepLearningService } from '@/app/pages/service/service/deep-learning-service';
 
-type Periode = '3M' | '6M' | '1A';
+type Periode = '1M' | '3M' | '6M' | '1A';
 type Severite = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
 // Couleurs des graphiques (les mêmes dans la légende HTML)
@@ -50,11 +50,12 @@ export class PrevisionComponent implements OnDestroy {
 
     // Périodes d'historique proposées au-dessus du graphique (en séances de bourse)
     readonly periodes: { id: Periode; label: string; seances: number }[] = [
+        { id: '1M', label: '1 mois', seances: 21 },                // 1 mois d'historique : la prévision de 20 séances se lit bien
         { id: '3M', label: '3 mois', seances: 63 },
         { id: '6M', label: '6 mois', seances: 126 },
         { id: '1A', label: '1 an', seances: 250 }
     ];
-    periode = signal<Periode>('6M');
+    periode = signal<Periode>('1M');
 
     readonly couleurs = { historique: COULEUR_HISTORIQUE, prevision: COULEUR_PREVISION };
 
