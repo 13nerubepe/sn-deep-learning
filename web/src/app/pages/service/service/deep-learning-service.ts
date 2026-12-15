@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, retry, throwError, timer } from 'rxjs';
 
-import { EntreeHistorique, ExempleImage, GraphiqueNotebook, InfoClassification, PrevisionAction, ResultatClassification } from '@/app/models/deep-learning-model';
+import { EntreeHistorique, ExempleImage, GraphiqueNotebook, InfoClassification, PointPrix, PrevisionAction, ResultatClassification } from '@/app/models/deep-learning-model';
 import { environment } from '@/environments/environment';
 
 // Appels au Machine Learning via le backend Django (dépôt rest-sn-deep-learning, routes /api/ml/...).
@@ -97,6 +97,13 @@ export class DeepLearningService {
     // Générée chaque soir par la tâche GitHub « Prévision Merck quotidienne » dans web/public/donnees/.
     getPrevisionPubliee(): Observable<PrevisionAction> {
         return this.http.get<PrevisionAction>('donnees/prevision-merck.json');
+    }
+
+    // Tous les cours de Merck depuis 2015 (données d'apprentissage), pour l'affichage par année
+    getHistoriqueMerck(): Observable<{ source: string; historique: PointPrix[] }> {
+        return this.viaDjangoOuDirect(
+            () => this.http.get<{ source: string; historique: PointPrix[] }>(`${this.mlUrl}/prevision/merck/historique/`),
+            () => this.http.get<{ source: string; historique: PointPrix[] }>(`${this.mlDirectUrl}/prevision/merck/historique`));
     }
 
     // Historique de la dernière année, prévision des 20 prochaines séances et backtest (calcul en direct)

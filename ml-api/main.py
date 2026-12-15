@@ -489,6 +489,21 @@ def prechauffer_prevision():
     lancer_calcul_en_arriere_plan()
 
 
+_cache_historique = {"jour": None, "donnees": None}         # tous les cours depuis 2015, rechargés une fois par jour
+
+
+@app.get("/prevision/merck/historique")
+def historique_merck():
+    """Tous les cours de clôture de Merck utilisés pour l'apprentissage (depuis 2015), pour l'affichage année par année."""
+    if _cache_historique["jour"] != date.today():
+        df, source = charger_cours()
+        _cache_historique.update(jour=date.today(), donnees={
+            "source": source,
+            "historique": [{"date": str(d.date()), "prix": round(float(p), 2)} for d, p in zip(df["ds"], df["y"])],
+        })
+    return _cache_historique["donnees"]
+
+
 @app.get("/prevision/merck")
 def prevision_merck():
     """Historique de la dernière année, prévision des 20 prochaines séances (avec intervalle à 90 %) et backtest."""

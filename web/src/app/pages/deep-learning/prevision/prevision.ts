@@ -15,7 +15,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { ColorType, CrosshairMode, LineSeries, LineStyle, createChart } from 'lightweight-charts';
 import type { IChartApi } from 'lightweight-charts';
 
-import { PrevisionAction } from '@/app/models/deep-learning-model';
+import { PointPrix, PrevisionAction } from '@/app/models/deep-learning-model';
 import { DeepLearningService } from '@/app/pages/service/service/deep-learning-service';
 
 type Periode = '1M' | '3M' | '6M' | '1A';
@@ -57,6 +57,19 @@ export class PrevisionComponent implements OnDestroy {
     ];
     periode = signal<Periode>('1M');
 
+    // Affichage par année : tous les cours utilisés pour l'apprentissage (depuis 2015), chargés à la demande
+    annee = signal<number | null>(null);                       // null = vue récente (boutons 1 mois… 1 an)
+    historiqueComplet = signal<PointPrix[] | null>(null);
+    chargementAnnees = signal(false);
+    erreurAnnees = signal<string | null>(null);
+    annees = computed(() => {
+        const m = this.prevision()?.modele;
+        const fin = Number((m?.fin_apprentissage ?? this.prevision()?.derniere_date ?? '').slice(0, 4));
+        const debut = Number((m?.debut_apprentissage ?? '2015').slice(0, 4));
+        if (!fin || !debut) return [];
+        return Array.from({ length: fin - debut + 1 }, (_, i) => fin - i);   // de la plus récente à la plus ancienne
+    });
+
     readonly couleurs = { historique: COULEUR_HISTORIQUE, prevision: COULEUR_PREVISION };
 
     // Page affichée, lue dans l'adresse
@@ -69,6 +82,8 @@ export class PrevisionComponent implements OnDestroy {
             const page = this.section();
             const p = this.prevision();
             this.periode();
+            this.annee();
+            this.historiqueComplet();
             if (!p || this.chargement()) return;
             setTimeout(() => {                                    // le conteneur du graphique est alors affiché
                 if (page === 'prevision') this.dessiner(p);
@@ -194,7 +209,31 @@ export class PrevisionComponent implements OnDestroy {
     }
 
     choisirPeriode(id: Periode): void {
+        this.annee.set(null);
         this.periode.set(id);
+    }
+
+    // Choix d'une année dans la liste (valeur vide = retour à la vue récente)
+    choisirAnnee(valeur: string): void {
+        if (!valeur) {
+            this.annee.set(null);
+            return;
+        }
+        this.annee.set(Number(valeur));
+        if (this.historiqueComplet() || this.chargementAnnees()) return;
+        this.chargementAnnees.set(true);
+        this.erreurAnnees.set(null);
+        this.service.getHistoriqueMerck().subscribe({
+            next: (r) => {
+                this.historiqueComplet.set(r.historique);
+                this.chargementAnnees.set(false);
+            },
+            error: () => {
+                this.erreurAnnees.set('Les cours des années précédentes ne sont pas disponibles pour le moment (serveur en train de démarrer). Réessayez dans une minute.');
+                this.chargementAnnees.set(false);
+                this.annee.set(null);
+            }
+        });
     }
 
     // Jour de la semaine en français (lun., mar.…)
@@ -290,8 +329,21 @@ export class PrevisionComponent implements OnDestroy {
         this.appliquerTheme();
 
         const seances = this.periodes.find((x) => x.id === this.periode())?.seances ?? 126;
+        const annee = this.annee();
+        const complet = this.historiqueComplet();
+        if (annee !== null && !complet) return;                   // cours de l'année en cours de chargement
+        const points = annee !== null && complet
+            ? complet.filter((x) => x.date.startsWith(String(annee)))
+            : p.historique.slice(-seances);
         const historique = this.chart.addSeries(LineSeries, { color: COULEUR_HISTORIQUE, lineWidth: 2, title: 'Historique', priceLineVisible: false });
-        historique.setData(p.historique.slice(-seances).map((x) => ({ time: x.date, value: x.prix })));
+        historique.setData(points.map((x) => ({ time: x.date, value: x.prix })));
+
+        // Année passée : seulement ses cours ; la prévision n'apparaît qu'avec l'année du dernier cours
+        if (annee !== null && annee !== Number(p.derniere_date.slice(0, 4))) {
+            this.chart.timeScale().fitContent();
+            this.suivreTheme();
+            return;
+        }
 
         const dernier = p.historique.at(-1);
         const depart = dernier ? [{ time: dernier.date, value: dernier.prix }] : [];   // relie la prévision au dernier prix connu

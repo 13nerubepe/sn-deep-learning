@@ -410,21 +410,48 @@
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-4 text-sm">
                             <span class="flex items-center gap-2"><span class="inline-block h-0.5 w-6" [style.background]="couleurs.historique"></span>Historique</span>
-                            <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prévision {{ p.horizon }} séances</span>
-                            @if (avecIntervalle()) {
+                            @if (annee() === null || annee() === +p.derniere_date.slice(0, 4)) {
+                                <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed" [style.border-color]="couleurs.prevision"></span>Prévision {{ p.horizon }} séances</span>
+                            }
+                            @if (avecIntervalle() && (annee() === null || annee() === +p.derniere_date.slice(0, 4))) {
                                 <span class="flex items-center gap-2"><span class="inline-block w-6 border-t border-dotted" [style.border-color]="couleurs.prevision"></span>Intervalle à {{ niveau() }} %</span>
                             }
                         </div>
-                        <div class="flex gap-1 rounded-lg bg-surface-100 p-1 dark:bg-surface-800" role="group" aria-label="Période affichée">
-                            @for (per of periodes; track per.id) {
-                                <button type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
-                                        [class.bg-surface-0]="periode() === per.id" [class.dark:bg-surface-900]="periode() === per.id"
-                                        [class.shadow-sm]="periode() === per.id" [class.text-muted-color]="periode() !== per.id"
-                                        [attr.aria-pressed]="periode() === per.id" (click)="choisirPeriode(per.id)">{{ per.label }}</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex gap-1 rounded-lg bg-surface-100 p-1 dark:bg-surface-800" role="group" aria-label="Période affichée">
+                                @for (per of periodes; track per.id) {
+                                    <button type="button" class="rounded-md px-3 py-1 text-xs font-medium transition-colors"
+                                            [class.bg-surface-0]="annee() === null && periode() === per.id" [class.dark:bg-surface-900]="annee() === null && periode() === per.id"
+                                            [class.shadow-sm]="annee() === null && periode() === per.id" [class.text-muted-color]="annee() !== null || periode() !== per.id"
+                                            [attr.aria-pressed]="annee() === null && periode() === per.id" (click)="choisirPeriode(per.id)">{{ per.label }}</button>
+                                }
+                            </div>
+                            @if (annees().length) {
+                                <label class="flex items-center gap-2 text-xs text-muted-color">
+                                    Année
+                                    <select class="rounded-lg border border-surface-200 bg-surface-0 px-2 py-1.5 text-xs font-medium text-color dark:border-surface-700 dark:bg-surface-900"
+                                            [value]="annee() ?? ''" (change)="choisirAnnee($any($event.target).value)" aria-label="Afficher les cours d'une année">
+                                        <option value="">Vue récente</option>
+                                        @for (a of annees(); track a) {
+                                            <option [value]="a">{{ a }}</option>
+                                        }
+                                    </select>
+                                </label>
                             }
                         </div>
                     </div>
-                    <div #graphique class="h-[24rem] w-full"></div>
+                    @if (annee() !== null) {
+                        <p class="!mb-2 !mt-0 text-xs text-muted-color">
+                            Cours de Merck en {{ annee() }} (données utilisées pour l'apprentissage)@if (annee() === +p.derniere_date.slice(0, 4)) { et prévision des {{ p.horizon }} prochaines séances}.
+                        </p>
+                    }
+                    @if (erreurAnnees()) {
+                        <p-message severity="warn" [text]="erreurAnnees()!" styleClass="mb-2" />
+                    }
+                    @if (chargementAnnees()) {
+                        <p-skeleton height="24rem" borderRadius="12px" />
+                    }
+                    <div #graphique class="h-[24rem] w-full" [class.hidden]="chargementAnnees()"></div>
                 </div>
 
                 <!-- Lecture -->
