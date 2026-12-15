@@ -19,7 +19,7 @@
             </a>
         </div>
         <p class="dp-preuve">
-            9 réseaux comparés, validation croisée à 5 plis, test utilisé une seule fois
+            3 maladies de peau reconnues, 9 modèles CNN testés pour choisir le meilleur, validation croisée à 5 plis, test utilisé une seule fois
             @if (prevision(); as p) {
                 — prévision Merck recalculée le {{ p.derniere_date.split('-').reverse().join('/') }}
             }
@@ -47,9 +47,10 @@
         <span class="dp-module-tag dp-tag-peau"><i class="pi pi-image" aria-hidden="true"></i> Module 1 · Dermatologie</span>
         <h2 id="dp-module-1">Reconnaître une maladie de peau, et savoir quand douter</h2>
         <p>
-            Le réseau a été choisi parmi neuf architectures selon une règle inspirée du challenge ISIC : rater le moins de malades,
-            puis donner le moins de fausses alertes. Il propose
-            {{ info()?.noms_courts?.join(', ') ?? 'Tinea, Vascular Tumors et Warts' }}.
+            Le modèle reconnaît <strong>3 maladies</strong> :
+            {{ info()?.noms_courts?.join(', ') ?? 'Tinea, Vascular Tumors, Warts' }}.
+            Pour le construire, 9 modèles CNN différents ont été testés, et le meilleur a été gardé selon une règle inspirée
+            du challenge ISIC : rater le moins de malades, puis donner le moins de fausses alertes.
         </p>
         <ul class="dp-liste">
             <li><i class="pi pi-chart-bar" aria-hidden="true"></i> La probabilité de chaque maladie, et les deux propositions les plus probables</li>
