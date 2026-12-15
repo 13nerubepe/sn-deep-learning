@@ -14,5 +14,7 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: MALLOC_ARENA_MAX
+        value: "2"            # limite la mémoire perdue par l'allocateur (serveur gratuit : 512 Mo)
       - key: ML_API_ORIGINS
         value: https://dermapharm-ai.netlify.app,http://localhost:4200

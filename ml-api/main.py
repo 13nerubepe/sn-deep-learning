@@ -24,6 +24,7 @@ from datetime import date, datetime, timezone              # cache de la prévis
 import numpy as np                                         # calculs sur les tableaux (Grad-CAM, erreurs)
 import pandas as pd                                        # tableaux de données
 import torch                                               # PyTorch
+torch.set_num_threads(1)                                   # un seul fil de calcul : moins de mémoire sur le serveur gratuit
 import torch.nn as nn                                      # couches de réseau
 from pandas.tseries.holiday import (AbstractHolidayCalendar, Holiday, nearest_workday, sunday_to_monday,
     USMartinLutherKingJr, USPresidentsDay, GoodFriday, USMemorialDay, USLaborDay, USThanksgivingDay)
@@ -126,15 +127,27 @@ def calculer_gradcam(modele, couche, entree, classe):
         memoire["activations"] = sortie                     # cartes de caractéristiques de la couche
         sortie.register_hook(lambda grad: memoire.__setitem__("gradients", grad))   # leurs gradients
 
-    accroche = couche.register_forward_hook(garder_sortie)
-    try:
-        modele.zero_grad(set_to_none=True)
+    if isinstance(modele, models.ResNet) and couche is modele.layer4:
+        # ResNet : le début du réseau (jusqu'à layer3) passe sans mémoriser de gradients ;
+        # seule la fin (layer4 -> classification) est rejouée avec gradients. Même carte, beaucoup moins de mémoire.
+        with torch.no_grad():
+            x = modele.maxpool(modele.relu(modele.bn1(modele.conv1(entree))))
+            x = modele.layer3(modele.layer2(modele.layer1(x)))
         with torch.enable_grad():
-            x = entree.clone().requires_grad_(True)
-            scores = modele(x)                              # un score par maladie
-            scores[0, classe].backward()                    # gradient du score de la classe prédite
-    finally:
-        accroche.remove()
+            activations = modele.layer4(x.requires_grad_(True))
+            scores = modele.fc(torch.flatten(modele.avgpool(activations), 1))
+            gradients = torch.autograd.grad(scores[0, classe], activations)[0]
+        memoire["activations"], memoire["gradients"] = activations, gradients
+    else:
+        accroche = couche.register_forward_hook(garder_sortie)
+        try:
+            modele.zero_grad(set_to_none=True)
+            with torch.enable_grad():
+                x = entree.clone().requires_grad_(True)
+                scores = modele(x)                          # un score par maladie
+                scores[0, classe].backward()                # gradient du score de la classe prédite
+        finally:
+            accroche.remove()
     activations = memoire["activations"][0].detach()        # (canaux, h, l)
     poids = memoire["gradients"][0].detach().mean(dim=(1, 2))   # importance de chaque canal
     carte = torch.relu((poids[:, None, None] * activations).sum(0))   # combinaison pondérée, valeurs positives
@@ -173,11 +186,19 @@ def charger_classifieur():
     try:
         with open(os.path.join(ARTEFACTS, "classes.json"), encoding="utf-8") as f:
             infos = json.load(f)                           # écrit par l'étape 14 du notebook 1
-        modele = build_model(infos["arch"], len(infos["classes"]))
-        modele.load_state_dict(torch.load(os.path.join(ARTEFACTS, "skin_model.pth"), map_location="cpu"))
+        # Économie de mémoire (serveur gratuit Render : 512 Mo) :
+        # - le réseau est créé « vide » (device meta) au lieu d'être rempli de poids aléatoires ;
+        # - les poids sont lus directement depuis le fichier (mmap) et utilisés tels quels (assign=True).
+        with torch.device("meta"):
+            modele = build_model(infos["arch"], len(infos["classes"]))
+        poids = torch.load(os.path.join(ARTEFACTS, "skin_model.pth"), map_location="cpu", mmap=True, weights_only=True)
+        modele.load_state_dict(poids, assign=True)
+        del poids
     except FileNotFoundError:
         raise HTTPException(status_code=503, detail="Modèle absent : copiez skin_model.pth et classes.json dans ml-api/artefacts/")
     modele.eval()
+    for p in modele.parameters():
+        p.requires_grad_(False)                            # Grad-CAM n'a besoin que du gradient des activations, pas des poids
     taille = infos.get("img_size", 224)
     _classifieur.update(
         modele=modele,
