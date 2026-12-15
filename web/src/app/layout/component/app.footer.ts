@@ -27,8 +27,8 @@ import { AppConstantRoute } from '@/app/constants';
             </nav>
         </div>
         <div class="dp-pied-bas">
-            <span>© {{ annee }} DermaPharm AI · Projet de Deep Learning, M2 Data Science</span>
-            <span>Outil pédagogique : ni diagnostic médical, ni conseil en investissement.</span>
+            <span>© {{ annee }} DermaPharm AI</span>
+            <span>Ne remplace ni un avis médical, ni un conseil en investissement.</span>
         </div>
     </footer>`
 })
